@@ -282,6 +282,8 @@ G(num("Cockpit camera height", "CockpitCamHeight", () => cfg.CockpitCamHeight, v
                 Desc = "From nobody to the Midnight Club. Each chapter unlocks a new series, new cars and new rivals.",
                 Head = () => Career.Story.Instance != null && Career.Story.Instance.Current != null ? "CHAPTER " + (saves.Data.StoryChapter + 1) + "  " + Career.Story.Instance.Current.Title.ToUpperInvariant() : "STORY COMPLETE",
                 Meta = () => Career.Story.Instance != null && Career.Story.Instance.NextGoalText != null ? Career.Story.Instance.NextGoalText : "" });
+            career.Tiles.Add(T("Race lines", "flag", "The crews' race lines: six events each, raced in order. The main road through the career.", () => Racing.RaceLines.Menu(),
+                () => { var nx = Racing.RaceLines.NextEvent(); return nx != null ? "NEXT  " + nx.Name : "All open lines done"; }));
             career.Tiles.Add(T("Disciplines", "layers", "Street, drift, off-road, drag and bikes each level up separately.", () => Career.Disciplines.Instance != null ? Career.Disciplines.Instance.Menu() : null,
                 () => "Street " + Career.Disciplines.Level(Racing.Discipline.Street) + "  ·  Off-road " + Career.Disciplines.Level(Racing.Discipline.Offroad)));
             career.Tiles.Add(T("Progress", "trending-up", "Driver level, XP and what the next levels unlock.", () => Progression.Instance != null ? Progression.Instance.ProgressMenu() : null, () => Progression.Instance != null ? "Level " + Progression.Instance.Level : ""));

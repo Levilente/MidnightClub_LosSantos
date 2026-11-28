@@ -29,6 +29,7 @@ namespace MidnightClub.Racing
     public sealed class RaceManager
     {
         public static bool IsRacing { get; private set; }
+        public static RaceManager Instance { get; private set; }
 
         private readonly SaveManager saves;
         private readonly TransactionManager money;
@@ -52,11 +53,12 @@ namespace MidnightClub.Racing
 
         public RaceManager(SaveManager saves, TransactionManager money, VehicleRegistry registry, VehicleManager vehicles, WorldCalendar calendar, MenuStack stack, string dataDir)
         {
+            Instance = this;
             this.saves = saves; this.money = money; this.registry = registry; this.vehicles = vehicles; this.calendar = calendar; this.stack = stack; this.dataDir = dataDir;
             EventBus.Subscribe<Explore.DiscoveredEvent>(e => { if (e.Id.StartsWith("race:")) RefreshBlips(); });
             EventBus.Subscribe<ModeChangedEvent>(e =>
             {
-                if (e.To == GameMode.MIDNIGHT_CLUB) { try { lib = RaceLibrary.Load(this.dataDir); lib.Races.RemoveAll(x => x.Id.StartsWith("custom_")); lib.Races.AddRange(RouteCreator.LoadAll(this.dataDir)); RallyStages.Generate(this); AddEliminations(); SeparateFromLocations(); } catch (Exception ex) { Log.Error("Race library", ex); } RefreshBlips(); }
+                if (e.To == GameMode.MIDNIGHT_CLUB) { try { lib = RaceLibrary.Load(this.dataDir); lib.Races.RemoveAll(x => x.Id.StartsWith("custom_")); lib.Races.AddRange(RouteCreator.LoadAll(this.dataDir)); RallyStages.Generate(this); AddEliminations(); SeparateFromLocations(); EventGen.Load(this); } catch (Exception ex) { Log.Error("Race library", ex); } RefreshBlips(); }
                 else { EndSession(true); ClearBlips(); }
             });
             EventBus.Subscribe<MidnightTickEvent>(e => Tick());
@@ -64,6 +66,8 @@ namespace MidnightClub.Racing
 
         public IEnumerable<RaceDefinition> Races { get { return lib.Races; } }
         public IEnumerable<ChampionshipDefinition> Championships { get { return lib.Championships; } }
+        /// <summary>The closest open event you know about (missions point the GPS at it).</summary>
+        public RaceDefinition NearestOpen(Vector3 p) { return lib.Races.Where(r => r.Line == null && r.HasOpponents && r.Points.Count >= 2 && Explore.Discovery.Known("race:" + r.Id) && Available(r)).OrderBy(r => r.Start.DistanceTo2D(p)).FirstOrDefault(); }
         public RaceDefinition Race(string id) { return lib.Races.FirstOrDefault(r => r.Id == id); }
         public string DataDir { get { return dataDir; } }
         /// <summary>Every third sprint with a full grid also runs as an Elimination event (last place out every 30 s).</summary>
@@ -80,6 +84,9 @@ namespace MidnightClub.Racing
             }
         }
         public void AddCustom(RaceDefinition r) { lib.Races.RemoveAll(x => x.Id == r.Id); lib.Races.Add(r); RefreshBlips(); }
+        /// <summary>Adds an event without touching the map (bulk loads call EventsChanged once at the end).</summary>
+        public void AddCustomQuiet(RaceDefinition r) { lib.Races.RemoveAll(x => x.Id == r.Id); lib.Races.Add(r); }
+        public void EventsChanged() { RefreshBlips(); }
         public void RemoveCustom(string id) { lib.Races.RemoveAll(x => x.Id == id); RefreshBlips(); }
         // ------------------------------------------------------------------ lobby (preview grid, wager, crew)
         private List<string> presetNames; private List<VehicleInfo> presetCars; private long pendingWager, activeWager; private bool crewOn;
@@ -109,9 +116,10 @@ namespace MidnightClub.Racing
 
         public void StartNow(RaceDefinition r) { if (session == null && !Explore.Deliveries.Active) StartRace(r, null); }
 
-        public bool Available(RaceDefinition r) { return saves.Data.Rep >= r.RequiredRep && (!r.NightOnly || calendar.IsNight) && (r.LevelNeeded == 0 || Career.Disciplines.Level(r.Discipline) >= r.LevelNeeded); }
+        public bool Available(RaceDefinition r) { if (r.Line != null) return RaceLines.IsCurrent(r); return saves.Data.Rep >= r.RequiredRep && (!r.NightOnly || calendar.IsNight) && (r.LevelNeeded == 0 || Career.Disciplines.Level(r.Discipline) >= r.LevelNeeded); }
         public string LockReason(RaceDefinition r)
         {
+            if (r.Line != null) return "Race line step " + (r.LineStep + 1);
             if (r.LevelNeeded > 0 && Career.Disciplines.Level(r.Discipline) < r.LevelNeeded) return Career.Disciplines.Name(r.Discipline) + " lvl " + r.LevelNeeded;
             if (saves.Data.Rep < r.RequiredRep) return r.RequiredRep.ToString("N0") + " REP";
             if (r.NightOnly && !calendar.IsNight) return "Night only";
@@ -152,23 +160,43 @@ namespace MidnightClub.Racing
 
         // ------------------------------------------------------------------ map presence
         private int lastBlipRefresh;
+        /// <summary>Race blips are updated in place (only new ones are created, gone ones deleted): with hundreds of
+        /// events, deleting and re-creating them all every minute was a hitch. Crew race-line events show only their
+        /// current step, always (no discovery needed), in purple.</summary>
         private void RefreshBlips()
         {
-            ClearBlips();
+            var want = new HashSet<string>();
             foreach (var r in lib.Races)
             {
                 if (r.Points.Count == 0) continue;
-                Explore.Discovery.Register("race:" + r.Id, r.Name, "Race", r.Start, 120f);
-                if (!Explore.Discovery.Known("race:" + r.Id)) continue;
-                var b = UI.BlipRegistry.Own(World.CreateBlip(r.Start));
+                bool line = r.Line != null;
+                if (line) { if (!RaceLines.IsCurrent(r)) continue; }
+                else
+                {
+                    Explore.Discovery.Register("race:" + r.Id, r.Name, "Race", r.Start, 120f);
+                    if (!Explore.Discovery.Known("race:" + r.Id)) continue;
+                }
+                want.Add(r.Id);
                 bool open = Available(r);
-                b.Sprite = BlipSprite.RaceCar; b.IsShortRange = true; b.Scale = 0.8f;
                 var dsc = r.Discipline;
-                b.Color = !open ? BlipColor.White : dsc == Discipline.Drift ? BlipColor.Yellow2 : r.Kind == RaceType.TimeTrial ? BlipColor.Blue : dsc == Discipline.Offroad ? BlipColor.Orange : dsc == Discipline.Drag ? BlipColor.Green : dsc == Discipline.Bikes ? BlipColor.Blue2 : BlipColor.Red;
-                if (dsc == Discipline.Offroad) b.Sprite = BlipSprite.OffRoadRaceFinish; else if (dsc == Discipline.Bikes) b.Sprite = BlipSprite.RaceBike;
-                b.Name = open ? "Race: " + r.Name : "Race (locked)";
-                blips[r.Id] = b;
+                var sprite = line ? BlipSprite.RaceFinish : dsc == Discipline.Offroad ? BlipSprite.OffRoadRaceFinish : dsc == Discipline.Bikes ? BlipSprite.RaceBike : BlipSprite.RaceCar;
+                var col = line ? BlipColor.Purple : !open ? BlipColor.White : dsc == Discipline.Drift ? BlipColor.Yellow2 : r.Kind == RaceType.TimeTrial ? BlipColor.Blue : dsc == Discipline.Offroad ? BlipColor.Orange : dsc == Discipline.Drag ? BlipColor.Green : dsc == Discipline.Bikes ? BlipColor.Blue2 : BlipColor.Red;
+                string name = line ? "Race line: " + r.Name : open ? "Race: " + r.Name : "Race (locked)";
+                Blip b;
+                if (!blips.TryGetValue(r.Id, out b) || b == null || !b.Exists())
+                {
+                    b = UI.BlipRegistry.Own(World.CreateBlip(r.Start));
+                    b.IsShortRange = !line; b.Scale = line ? 1f : 0.8f;
+                    blips[r.Id] = b; b.Sprite = sprite; b.Color = col; b.Name = name;
+                }
+                else
+                {
+                    if (b.Sprite != sprite) b.Sprite = sprite;
+                    if (b.Color != col) b.Color = col;
+                    b.Name = name;
+                }
             }
+            foreach (var id in blips.Keys.Where(k => !want.Contains(k)).ToList()) { try { if (blips[id].Exists()) blips[id].Delete(); } catch { } blips.Remove(id); }
             lastBlipRefresh = Game.GameTime;
         }
 
@@ -177,6 +205,7 @@ namespace MidnightClub.Racing
         private void Tick()
         {
             RallyStages.Drain(this);
+            EventGen.Drain(this);
             if (session != null) { TickSession(); return; }
             if (Game.GameTime - lastBlipRefresh > 60000) RefreshBlips();   // night-only / REP changes
             var pos = Game.Player.Character.Position;
@@ -186,7 +215,7 @@ namespace MidnightClub.Racing
                 if (r.Points.Count < 2) continue;
                 float d = pos.DistanceTo(r.Start);
                 if (d > 90f) continue;
-                if (!Explore.Discovery.Known("race:" + r.Id)) continue;
+                if (r.Line != null ? !RaceLines.IsCurrent(r) : !Explore.Discovery.Known("race:" + r.Id)) continue;
                 UI.WorldMarker.Draw(r.Start, 4f, Available(r) ? Color.FromArgb(255, 248, 72, 94) : Color.FromArgb(255, 150, 145, 172), MarkerType.CheckeredFlagRect, r.Name, Available(r) ? (d < 7f ? "Press to race" : r.Kind.ToString()) : "Locked: " + r.RequiredRep.ToString("N0") + " REP", d, d < 7f);
                 if (d < 7f) nearby = r;
             }
@@ -215,7 +244,7 @@ namespace MidnightClub.Racing
             return m;
         }
 
-        private static string TypeLabel(RaceDefinition r)
+        public static string TypeLabel(RaceDefinition r)
         {
             switch (r.Kind) { case RaceType.Circuit: return "Circuit"; case RaceType.TimeTrial: return "Time trial"; case RaceType.Drift: return "Drift challenge"; case RaceType.HeadToHead: return "Head-to-head"; case RaceType.Rally: return "Rally stage"; case RaceType.Drag: return "Drag race"; case RaceType.Elimination: return "Elimination"; case RaceType.Offroad: return "Off-road race"; case RaceType.CrossCountry: return "Cross country"; case RaceType.HillClimb: return "Hill climb"; case RaceType.Gymkhana: return "Gymkhana"; case RaceType.Moto: return "Bike race"; case RaceType.Crawl: return "Rock crawl"; default: return "Sprint"; }
         }
@@ -233,7 +262,7 @@ namespace MidnightClub.Racing
                 foreach (Discipline dd in Enum.GetValues(typeof(Discipline)))
                 {
                     var d = dd;
-                    var list = lib.Races.Where(r => r.Discipline == d && Explore.Discovery.Known("race:" + r.Id)).ToList();
+                    var list = lib.Races.Where(r => r.Line == null && r.Discipline == d && Explore.Discovery.Known("race:" + r.Id)).ToList();
                     if (list.Count == 0) continue;
                     m.Add(new MenuItem(Career.Disciplines.Name(d) + " events", () => stack.Push(EventList(d)))
                     {
@@ -263,14 +292,14 @@ namespace MidnightClub.Racing
             m.OnOpen = () =>
             {
                 m.Items.Clear();
-                foreach (var race in lib.Races.Where(r => r.Discipline == d && Explore.Discovery.Known("race:" + r.Id)).OrderBy(r => r.LevelNeeded).ThenBy(r => r.RequiredRep))
+                foreach (var race in lib.Races.Where(r => r.Line == null && r.Discipline == d && Explore.Discovery.Known("race:" + r.Id)).OrderBy(r => r.LevelNeeded).ThenBy(r => r.RequiredRep).ThenBy(r => r.Name))
                 {
                     var r = race;
                     m.Add(new MenuItem(r.Name, () => stack.Push(RaceOptions(r)))
                     {
                         Enabled = true,
                         Value = () => Available(r) ? TypeLabel(r) + (Result(r) != null ? "  ·  " + Result(r) : "") : "LOCKED  " + LockReason(r),
-                        Description = () => TypeLabel(r) + ". $" + r.CashReward.ToString("N0") + " and " + r.RepReward + " REP for the win." + (Explore.Turf.At(r.Start) != null && r.HasOpponents ? " Counts for " + Explore.Turf.At(r.Start).Name + "." : "")
+                        Description = () => (r.Blurb != null ? r.Blurb + "  " : "") + TypeLabel(r) + ". $" + r.CashReward.ToString("N0") + " and " + r.RepReward + " REP for the win." + (Explore.Turf.At(r.Start) != null && r.HasOpponents ? " Counts for " + Explore.Turf.At(r.Start).Name + "." : "")
                     });
                 }
             };
@@ -298,7 +327,7 @@ namespace MidnightClub.Racing
         private void QuickRace()
         {
             var car = vehicles.Current; if (car == null) return;
-            var list = lib.Races.Where(r => Available(r) && Explore.Discovery.Known("race:" + r.Id) && r.Points.Count >= 2).ToList();
+            var list = lib.Races.Where(r => r.Line == null && Available(r) && Explore.Discovery.Known("race:" + r.Id) && r.Points.Count >= 2).ToList();
             if (list.Count == 0) { UI.Toast.Post("No race available right now."); return; }
             var pick = list[new Random().Next(list.Count)];
             stack.Close(); Lobby(pick);

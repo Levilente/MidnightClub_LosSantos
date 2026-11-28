@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.73.0
+- Event calendar: ~415 open-world events of every kind generated from the road graph (sprints, circuits, runs, time attacks, eliminations, bike sprints, hot pursuits, drift touge, drag, gymkhana, trail, rally, hill climb, cross country), tiers 1-5 with REP gates, night-only and hot-pursuit variants. Generated once on a low-priority worker (~4 s), cached in data/events.json. Discover them by driving near the purple ? markers.
+- Context: every event has a host and a crew (eight crews with turf around the map) and a story line shown in the lobby and the event list.
+- Race lines (career): six crews (Southside Kings, Vinewood Velvet, Dust Devils, Smoke Theory, Quarter Mile Saints, Del Perro Syndicate) each run six events in order with the crew leader's intro and outro; lines open with the story chapters and finishing a line is now a story goal. Next event always on the map (purple flag). Midnight Hub > Career > Race lines.
+- Welcome missions replace the starter objectives: Jules briefs each one and the GPS points at the place (garage, workshop, race, race line, dealership); new missions for outrun flashing, the first race line event and photo mode.
+- Performance: race blips are updated in place instead of deleted and re-created every minute; bulk event loads refresh the map once; discovery lookups use a hash set.
+
+
 ## 0.72.2
 - Radar blips really show now: the blip display-type read is wrong on Enhanced and reported every blip as hidden, so only alpha decides; area / radius markers are skipped; only blips inside the radar are drawn (GPS target and police ride the rim); the mod's blips are refreshed a slice per frame (no burst of thousands of natives). The GPS waypoint pin is purple like the route.
 - Smooth gradients everywhere (landing screen, lobbies, fades): strip count follows the on-screen size and colour difference (up to 64), no visible bands.

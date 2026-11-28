@@ -39,8 +39,9 @@ namespace MidnightClub.Racing
             foreach (var r in l)
             {
                 try { var z = GTA.World.GetZoneLocalizedName(r.Start); if (!string.IsNullOrEmpty(z)) r.Name = z + " " + (r.Type == "Drag" ? "Drag Strip" : r.Type == "Gymkhana" ? "Gymkhana" : r.Type == "Offroad" ? "Trail Race" : r.Type == "HillClimb" ? "Hill Climb" : r.Type == "Crawl" ? "Rock Crawl" : r.Type == "CrossCountry" ? "Cross Country" : "Rally Stage"); } catch { }
-                races.AddCustom(r);
+                races.AddCustomQuiet(r);
             }
+            races.EventsChanged();
             Log.Info("Rally stages: " + l.Count);
         }
 
@@ -93,7 +94,7 @@ namespace MidnightClub.Racing
         }
 
         /// <summary>Dirt / back-road routes. minClimb > 0: the finish must be that many metres above the start.</summary>
-        private static List<RaceDefinition> Dirt(int seed, int count, float minLen, float maxLen, float dirtShare, float minClimb, string type, string prefix, int opponents, int cashPerKm, int repPerKm)
+        internal static List<RaceDefinition> Dirt(int seed, int count, float minLen, float maxLen, float dirtShare, float minClimb, string type, string prefix, int opponents, int cashPerKm, int repPerKm)
         {
             var outList = new List<RaceDefinition>();
             var rnd = new Random(seed); int n = RoadGraph.Count; var used = new List<Vector3>();
@@ -135,7 +136,7 @@ namespace MidnightClub.Racing
         }
 
         /// <summary>Cross country (Forza Horizon): far-apart checkpoints on dirt with no road to follow; cut across the terrain.</summary>
-        private static List<RaceDefinition> Cross(int seed, int count)
+        internal static List<RaceDefinition> Cross(int seed, int count, string prefix = "xc_")
         {
             var outList = new List<RaceDefinition>();
             var rnd = new Random(seed); int n = RoadGraph.Count; var used = new List<Vector3>();
@@ -163,7 +164,7 @@ namespace MidnightClub.Racing
                 }
                 if (!ok || pts.Count < 5) continue;
                 int tier = 1 + outList.Count * 4 / count;
-                outList.Add(new RaceDefinition { Id = "xc_" + outList.Count, Name = "Cross Country", Type = "CrossCountry", Laps = 1, Opponents = 5, Points = pts, CashReward = 9000 + 3000 * tier, RepReward = 350, Tier = tier });
+                outList.Add(new RaceDefinition { Id = prefix + outList.Count, Name = "Cross Country", Type = "CrossCountry", Laps = 1, Opponents = 5, Points = pts, CashReward = 9000 + 3000 * tier, RepReward = 350, Tier = tier });
                 used.Add(pa);
             }
             return outList;

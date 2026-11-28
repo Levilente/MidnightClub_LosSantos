@@ -165,7 +165,7 @@ namespace MidnightClub.Explore
                 saves.Data.StreetRacesWon++; saves.IsDirty = true;
                 if (Career.Progression.Instance != null) Career.Progression.Instance.Bump("outrun", 1);
                 Shard.Mid("OUTRUN WON", (f != null ? f.Name.ToUpperInvariant() + "  ·  " : "") + "+$" + cash.ToString("N0") + "  ·  +" + rep + " REP", Shard.Purple, 3500);
-                if (Career.Progression.Instance != null) Career.Progression.Instance.Award(300 + 100 * ti, "Outrun battle");
+                if (Career.Progression.Instance != null) { Career.Progression.Instance.Award(300 + 100 * ti, "Outrun battle"); Career.Progression.Instance.Bump("outrun", 1); }
             }
             else Shard.Mid("OUTRUN LOST", f != null ? f.Name + " left you in the dust." : "They got away.", Shard.Red, 3000);
         }

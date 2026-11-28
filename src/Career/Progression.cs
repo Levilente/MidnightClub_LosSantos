@@ -14,6 +14,8 @@ using MidnightClub.UI;
 namespace MidnightClub.Career
 {
     public sealed class LevelUpEvent { public int Level; public LevelUpEvent(int l) { Level = l; } }
+    /// <summary>Anything counted for challenges ("outrun", "photo", "linestep", "win"...): missions listen to it.</summary>
+    public sealed class ActivityEvent { public string Kind; public long Amount; public ActivityEvent(string k, long a) { Kind = k; Amount = a; } }
     public sealed class XpEvent { public long Amount; public string Reason; public XpEvent(long a, string r) { Amount = a; Reason = r; } }
 
     /// <summary>Driver level (XP from everything you do), level rewards, road discovery % and daily challenges.
@@ -212,6 +214,7 @@ namespace MidnightClub.Career
         public void Bump(string kind, long amount, bool max = false)
         {
             if (saves.Data == null) return;
+            EventBus.Publish(new ActivityEvent(kind, amount));
             WeeklyBump(kind, amount, max);
             if (Story.Instance != null) Story.Instance.Track(kind, amount, max);
             if (Gameplay.LiveEvents.Instance != null) Gameplay.LiveEvents.Instance.Track(kind, amount, max);

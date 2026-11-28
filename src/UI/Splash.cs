@@ -30,6 +30,8 @@ namespace MidnightClub.UI
             "Off-road events need ground clearance: trail races, rally stages with pace notes, cross country and hill climbs.",
             "Gymkhana: donuts around the glowing pillars score big. Close calls at speed add more.",
             "Driver levels come slowly: every level pays a little cash, and every tenth level a car.",
+            "The crews run race lines: six events each, raced in order. Midnight Hub > Career > Race lines. They are the main road through the story.",
+            "Hundreds of events hide around the map: drive near a purple ? to discover one.",
             "Purple blips are street racers. Get right behind one and flash your lights (Y / Triangle, keyboard H) for an outrun battle. Races and car meets start the same way.",
             "Tune every car in Midnight Hub > Garage > Tuning setup: springs, ride height, grip and brake balance, gearing.",
             "40 Midnight Tokens are hidden on the roads. Find them all for a one-off car.",

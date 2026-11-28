@@ -43,8 +43,10 @@ namespace MidnightClub.Explore
             var d = Instance != null ? Instance.saves.Data : null;
             if (id.StartsWith("race:elim_")) return Known("race:" + id.Substring(10));
             if (d == null || id.StartsWith("race:custom_") || id.StartsWith("race:rally_") || id.StartsWith("race:drag_") || id.StartsWith("race:offroad_") || id.StartsWith("race:hill_") || id.StartsWith("race:xc_") || id.StartsWith("race:gym_") || id.StartsWith("race:moto_") || id.StartsWith("race:crawl_")) return true;
-            return Starter.Contains(id) || d.Discovered.Contains(id);
+            if (d.Discovered.Count != knownCount || !ReferenceEquals(knownList, d.Discovered)) { knownSet = new HashSet<string>(d.Discovered); knownCount = d.Discovered.Count; knownList = d.Discovered; }
+            return Starter.Contains(id) || knownSet.Contains(id);
         }
+        private static HashSet<string> knownSet = new HashSet<string>(); private static int knownCount = -1; private static object knownList;
 
         /// <summary>Managers register each map location as they place blips; undiscovered ones get no blip.</summary>
         public static void Register(string id, string name, string kind, Vector3 pos, float radius = 90f)

@@ -33,7 +33,7 @@ namespace MidnightClub.Core
 
     public static class Version
     {
-        public const string Text = "0.72.2";
+        public const string Text = "0.73.0";
         public const int SaveFormat = 1;
     }
 }

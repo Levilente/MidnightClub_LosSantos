@@ -85,6 +85,7 @@ namespace MidnightClub
                 new Career.Disciplines(saves, money);
                 Career.Crew.Init(saves);
                 new Racing.Series(saves, money, races, stack);
+                Racing.RaceLines.Init(saves, money, races, stack);
                 new Gameplay.LiveEvents(saves, money);
                 new Gameplay.Collection(saves, money);
                 new Gameplay.Auction(saves, money, stack);

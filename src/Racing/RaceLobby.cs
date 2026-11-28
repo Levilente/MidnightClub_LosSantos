@@ -66,6 +66,20 @@ namespace MidnightClub.Racing
                         ry += Th.Px(34f);
                     }
                     y += eh + Th.Px(14f);
+                    // the story: who runs it and why
+                    if (r.Blurb != null)
+                    {
+                        var crewDef = EventGen.Crew(r.Crew);
+                        var bl = Split(r.Blurb, 0.27f, cw - Ds.Px(Th.Px(60f)));
+                        float sh = Th.Px(58f) + bl.Count * Th.Px(25f);
+                        Color sc = r.Line != null ? Th.Accent : dc;
+                        Kit.Glass(x, y, cw, sh, Th.R_Lg, a);
+                        Kit.Pill(x + Ds.Px(Th.Px(10f)), y + Th.Px(12f), Ds.Px(Th.Px(4f)), sh - Th.Px(24f), Ds.A(sc, a));
+                        Ds.TM((r.Line != null ? "RACE LINE  ·  " : "HOSTED BY  ") + (r.Host ?? "").ToUpperInvariant() + (crewDef != null ? "  ·  " + crewDef.Name.ToUpperInvariant() : ""), ix, y + Th.Px(26f), 0.26f, Ds.A(sc, a), Ds.Display);
+                        float by2 = y + Th.Px(54f);
+                        foreach (var ln in bl) { Ds.TM(ln, ix, by2, 0.27f, Ds.A(Th.Sub, a)); by2 += Th.Px(25f); }
+                        y += sh + Th.Px(14f);
+                    }
                     // your car
                     int pi = PerformanceIndex.Of(me);
                     float ch2 = Th.Px(78f);
@@ -138,6 +152,18 @@ namespace MidnightClub.Racing
             {
                 if (cam != null) { World.RenderingCamera = null; try { cam.Delete(); } catch { } }
             }
+            return res;
+        }
+
+        private static List<string> Split(string text, float scale, float maxW)
+        {
+            var res = new List<string>(); string cur = "";
+            foreach (var word in text.Split(' '))
+            {
+                string t = cur.Length == 0 ? word : cur + " " + word;
+                if (Ds.Width(t, scale) > maxW && cur.Length > 0) { res.Add(cur); cur = word; } else cur = t;
+            }
+            if (cur.Length > 0) res.Add(cur);
             return res;
         }
     }

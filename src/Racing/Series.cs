@@ -32,7 +32,7 @@ namespace MidnightClub.Racing
             var list = new List<Def>();
             foreach (Discipline d in Enum.GetValues(typeof(Discipline)))
             {
-                var pool = races.Races.Where(r => r.Discipline == d && !r.Id.StartsWith("custom_") && (d != Discipline.Street || r.HasOpponents)).OrderBy(r => r.LevelNeeded).ThenBy(r => r.RequiredRep).ThenBy(r => r.Id).ToList();
+                var pool = races.Races.Where(r => r.Discipline == d && !r.Id.StartsWith("custom_") && !r.Id.StartsWith("ev_") && r.Line == null && (d != Discipline.Street || r.HasOpponents)).OrderBy(r => r.LevelNeeded).ThenBy(r => r.RequiredRep).ThenBy(r => r.Id).ToList();
                 if (pool.Count < 3) continue;
                 string n = Career.Disciplines.Name(d);
                 list.Add(Make(d, "cup", n + " Cup", pool.Take(3).ToList(), 25000, Cars[(int)d][0]));
