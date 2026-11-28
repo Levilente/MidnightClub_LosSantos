@@ -67,6 +67,8 @@ namespace MidnightClub.UI
             return any;
         }
 
+        public static List<int> OurHandles() { return new List<int>(ours); }
+
         /// <summary>The mod's own live blips (the Midnight Club radar draws these).</summary>
         public static List<Blip> Ours()
         {

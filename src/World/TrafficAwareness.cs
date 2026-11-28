@@ -13,6 +13,9 @@ namespace MidnightClub.WorldSim
     {
         private static int next; private static readonly Dictionary<int, int> cool = new Dictionary<int, int>();
 
+        /// <summary>About half the drivers react with the wheel; the same driver always behaves the same way.</summary>
+        private static bool Reflexes(int handle) { uint h = (uint)handle * 2654435761u; return (h >> 11) % 100 < 50; }
+
         public static void Tick(Vehicle me)
         {
             int now = Game.GameTime;
@@ -36,12 +39,17 @@ namespace MidnightClub.WorldSim
                     if (closest.Length() < 3.4f)
                     {
                         if (sameDir > 0.75f && Vector3.Dot(dp, me.ForwardVector) > 0f && Math.Abs(side) < 3.5f && me.Speed > v.Speed + 6f)
-                        {   // you are coming up behind them fast: move over to the other side
-                            Function.Call(Hash.TASK_VEHICLE_TEMP_ACTION, drv, v, side > 0f ? 10 : 11, 450);
+                        {   // you are coming up behind them fast: the alert ones move over (away from your side), the rest hold their line
+                            if (Reflexes(v.Handle) && Math.Abs(side) > 0.8f) Function.Call(Hash.TASK_VEHICLE_TEMP_ACTION, drv, v, side > 0f ? 10 : 11, 320);
                         }
                         else if (t < 1.2f)
-                        {   // you cut across them: emergency stop, or a swerve away if there is still time
-                            Function.Call(Hash.TASK_VEHICLE_TEMP_ACTION, drv, v, t < 0.6f || Math.Abs(side) < 1.5f ? 6 : (side > 0f ? 10 : 11), t < 0.6f ? 1200 : 550);
+                        {   // you cut across them. Only some drivers have the reflexes to steer: the rest brake and lean on the horn.
+                            // The swerve goes BEHIND you: away from the way you are moving across their nose, not away
+                            // from where you are now (that is exactly where you will be a moment later).
+                            float latV = Vector3.Dot(mv - v.Velocity, v.RightVector);           // + = you are moving to their right
+                            int dir = Math.Abs(latV) > 2f ? (latV > 0f ? 10 : 11) : (side > 0f ? 10 : 11);
+                            bool steers = Reflexes(v.Handle) && t >= 0.55f;
+                            Function.Call(Hash.TASK_VEHICLE_TEMP_ACTION, drv, v, steers ? dir : t < 0.8f ? 6 : 1, steers ? 380 : t < 0.8f ? 1100 : 700);
                             Function.Call(Hash.START_VEHICLE_HORN, v, 900, Game.GenerateHash("HELDDOWN"), false);
                         }
                         else Function.Call(Hash.TASK_VEHICLE_TEMP_ACTION, drv, v, 1, 700);   // a lift and a dab of brakes

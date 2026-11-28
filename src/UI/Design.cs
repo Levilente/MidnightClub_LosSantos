@@ -189,17 +189,27 @@ namespace MidnightClub.UI
             }
         }
 
-        /// <summary>Vertical gradient from top colour to bottom colour, drawn in strips.</summary>
+        /// <summary>Vertical gradient from top colour to bottom colour, drawn in pixel-snapped strips: one strip per ~4
+        /// screen pixels (at least `steps`, at most 64), so even a full-screen fade shows no bands.</summary>
         public static void VGrad(float x, float y, float w, float h, Color top, Color bottom, int steps = 16)
         {
-            float sh = h / steps;
-            for (int i = 0; i < steps; i++) Rect(x, y + i * sh, w, sh, Mix(top, bottom, (i + 0.5f) / steps));
+            int n = GradSteps(MH(h) * Screen.Resolution.Height, steps, top, bottom);
+            float sh = h / n;
+            for (int i = 0; i < n; i++) Rect(x, y + i * sh, w, sh, Mix(top, bottom, (i + 0.5f) / n));
         }
 
         public static void HGrad(float x, float y, float w, float h, Color left, Color right, int steps = 16)
         {
-            float sw = w / steps;
-            for (int i = 0; i < steps; i++) Rect(x + i * sw, y, sw, h, Mix(left, right, (i + 0.5f) / steps));
+            int n = GradSteps(MW(w) * Screen.Resolution.Width, steps, left, right);
+            float sw = w / n;
+            for (int i = 0; i < n; i++) Rect(x + i * sw, y, sw, h, Mix(left, right, (i + 0.5f) / n));
+        }
+
+        private static int GradSteps(float px, int min, Color a, Color b)
+        {
+            int diff = Math.Max(Math.Abs(a.A - b.A), Math.Max(Math.Abs(a.R - b.R), Math.Max(Math.Abs(a.G - b.G), Math.Abs(a.B - b.B))));
+            int want = (int)Math.Min(px / 4f, diff / 1.5f);          // no more strips than there are visible levels
+            return Math.Max(min, Math.Min(64, Math.Max(2, want)));
         }
 
         // ---------------------------------------------------------------- type

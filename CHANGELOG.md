@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.72.2
+- Radar blips really show now: the blip display-type read is wrong on Enhanced and reported every blip as hidden, so only alpha decides; area / radius markers are skipped; only blips inside the radar are drawn (GPS target and police ride the rim); the mod's blips are refreshed a slice per frame (no burst of thousands of natives). The GPS waypoint pin is purple like the route.
+- Smooth gradients everywhere (landing screen, lobbies, fades): strip count follows the on-screen size and colour difference (up to 64), no visible bands.
+- Traffic: swerves go behind you (away from the way you are moving across them, not away from where you are this instant, which made them steer into you); only about half the drivers steer, the rest brake and honk; shorter, softer swerves.
+
+
 ## 0.72.1
 - Radar: blips come straight from the mod's own blip list (no world-wide scan) plus the map waypoint and police; each blip read on its own, so one odd blip can't empty the radar; GPS route follows the waypoint / race route again. North badge is a texture now (black disc, white N) - native text drew under the sprites.
 - Notifications stack above the radar and street name instead of behind the radar.

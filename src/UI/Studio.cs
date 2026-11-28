@@ -62,7 +62,7 @@ namespace MidnightClub.UI
         /// <summary>Vertical darkening strip (bottom or top of the screen), drawn as stacked rects for a smooth fade.</summary>
         public static void Fade(bool bottom, float height, int maxAlpha)
         {
-            const int steps = 10;
+            int steps = Math.Max(10, Math.Min(64, (int)Math.Min(Ds.MH(height) * GTA.UI.Screen.Resolution.Height / 4f, maxAlpha * 0.8f / 1.5f)));   // no visible bands
             var bg = Ds.Bg;
             for (int i = 0; i < steps; i++)
             {

@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using System.Drawing;
 using GTA;
@@ -53,7 +54,8 @@ namespace MidnightClub.UI
         private static float camYawS, zoomS = 180f;
         private static readonly List<Racing.RoadGraph.Poly> near = new List<Racing.RoadGraph.Poly>(); private static readonly HashSet<int> seen = new HashSet<int>();
         private static System.Collections.Generic.List<Vector3> route; private static Vector3 routeTo; private static int routeAt; private static volatile bool routeBusy;
-        private sealed class RB { public Vector3 P; public Color C; public string Icon; public bool Pin, Police; public float Size; }
+        private sealed class RB { public Vector3 P; public Color C; public string Icon; public bool Pin, Police, Route, Ok; public float Size; }
+        private static readonly Dictionary<int, RB> own = new Dictionary<int, RB>(); private static readonly List<RB> vis = new List<RB>(); private static List<int> ownKeys = new List<int>(); private static int ownCursor, ownListAt;
         private static System.Collections.Generic.List<RB> blips = new System.Collections.Generic.List<RB>(); private static int blipsAt;
         private static Vector3 gpsTarget; private static bool gpsOn;
 
@@ -183,10 +185,20 @@ namespace MidnightClub.UI
                 }
             // blips (the mod's), clamped to the rim when far
             if (Game.GameTime - blipsAt > 500) { blipsAt = Game.GameTime; CollectBlips(); }
-            foreach (var bl in blips)
+            RefreshOwn(140);
+            // nearest first: only blips inside the radar (plus the GPS target and police on the rim), at most 48
+            vis.Clear();
+            float reach = scale * 1.02f;
+            foreach (var bl in blips) vis.Add(bl);
+            foreach (var bl in own.Values) if (bl.Ok && Math.Abs(bl.P.X - me.X) < reach && Math.Abs(bl.P.Y - me.Y) < reach) vis.Add(bl);
+            if (vis.Count > 48) { vis.Sort((a, c) => (a.P - me).LengthSquared().CompareTo((c.P - me).LengthSquared())); vis.RemoveRange(48, vis.Count - 48); }
+            vis.Sort((a, c) => (a.Pin ? 2 : a.Icon == null ? 0 : 1).CompareTo(c.Pin ? 2 : c.Icon == null ? 0 : 1));   // icons over dots, the GPS pin on top
+            foreach (var bl in vis)
             {
                 var p = map(bl.P.X, bl.P.Y); float d = (float)Math.Sqrt(p.X * p.X + p.Y * p.Y), lim = rPx * 0.88f;
-                bool edge = d > lim; if (edge) { p = new PointF(p.X / d * lim, p.Y / d * lim); }
+                bool edge = d > lim;
+                if (edge && !(bl.Pin || bl.Police || bl.Route)) continue;
+                if (edge) { p = new PointF(p.X / d * lim, p.Y / d * lim); }
                 float bx = pcx + p.X / sw, by = pcy + p.Y / 720f, s = bl.Size * (edge ? 0.8f : 1f);
                 if (bl.Pin) { Textures.DrawRotPhys("mm_pin", bx, by - s * 0.45f / 720f, s * 1.25f, s * 1.25f, 0f, bl.C); continue; }
                 Color c = bl.C;
@@ -208,11 +220,10 @@ namespace MidnightClub.UI
             }
         }
 
-        /// <summary>The radar's blips: the mod's own (registered in BlipRegistry, no world-wide scan), the map waypoint
-        /// and police units. Each blip is read on its own, so one odd blip can't empty the radar.</summary>
+        /// <summary>Map waypoint and police units (cheap, every 0.5 s). GPS: the waypoint, else a route blip of the mod.</summary>
         private static void CollectBlips()
         {
-            var l = new System.Collections.Generic.List<RB>();
+            var l = new List<RB>();
             bool gps = false; Vector3 tgt = gpsTarget;
             try
             {
@@ -220,35 +231,57 @@ namespace MidnightClub.UI
                 if (Function.Call<bool>(Hash.DOES_BLIP_EXIST, wp))
                 {
                     var pos = Function.Call<Vector3>(Hash.GET_BLIP_INFO_ID_COORD, wp);
-                    tgt = pos; gps = true; l.Add(new RB { P = pos, C = Color.FromArgb(255, 250, 204, 21), Pin = true, Size = 16f });
+                    tgt = pos; gps = true; l.Add(new RB { P = pos, C = Color.FromArgb(255, 168, 85, 247), Pin = true, Size = 16f, Ok = true });   // same purple as the route
                 }
             }
             catch { }
-            var all = BlipRegistry.Ours();
-            try { all.AddRange(World.GetAllBlips(BlipSprite.PoliceCar, BlipSprite.PoliceOfficer, BlipSprite.PoliceHelicopterAnimated)); } catch { }
-            foreach (var b in all)
+            try
             {
-                try
-                {
-                    if (b == null || !b.Exists()) continue;
-                    var s = b.Sprite;
-                    if (s == BlipSprite.Player || s == BlipSprite.North || s == BlipSprite.Waypoint) continue;
-                    if (b.Alpha < 30 || b.DisplayType == BlipDisplayType.NoDisplay) continue;
-                    var pos = b.Position;
-                    if (b.ShowRoute && !gps) { tgt = pos; gps = true; }
-                    var rb = new RB { P = pos, C = BlipColour(b.Color), Icon = IconOf(s), Size = 15f };
-                    if (s == BlipSprite.PoliceCar || s == BlipSprite.PoliceOfficer || s == BlipSprite.PoliceHelicopterAnimated) { rb.Police = true; rb.Size = 12f; }
-                    if (rb.Icon == null) rb.Size = 9f;                       // plain markers stay small
-                    l.Add(rb);
-                }
-                catch { }
+                foreach (var b in World.GetAllBlips(BlipSprite.PoliceCar, BlipSprite.PoliceOfficer, BlipSprite.PoliceHelicopterAnimated))
+                    try { if (b.Exists() && b.Alpha >= 30) l.Add(new RB { P = b.Position, Police = true, Size = 12f, C = Color.White, Ok = true }); } catch { }
             }
+            catch { }
+            if (!gps) foreach (var bl in own.Values) if (bl.Ok && bl.Route) { tgt = bl.P; gps = true; break; }
             gpsTarget = tgt; gpsOn = gps;
-            l.Sort((a, c) => (a.Icon == null ? 0 : 1).CompareTo(c.Icon == null ? 0 : 1));   // icons on top of plain dots
             blips = l;
-            if (!loggedBlips) { loggedBlips = true; Core.Log.Info("Radar blips: " + l.Count + " (own " + all.Count + "), gps " + gps); }
+            if (!loggedBlips && own.Count > 0) { loggedBlips = true; Core.Log.Info("Radar blips: " + own.Count + " own, " + own.Values.Count(b => b.Ok) + " shown-able, gps " + gps); }
         }
         private static bool loggedBlips;
+
+        /// <summary>The mod's own blips (from BlipRegistry, no world scan), refreshed a slice per frame so a city full of
+        /// race blips costs a few natives a frame instead of thousands at once. Area / radius markers are not drawn.
+        /// (The blip display-type read is wrong on Enhanced and reported every blip as hidden: only alpha is used.)</summary>
+        private static void RefreshOwn(int perFrame)
+        {
+            if (Game.GameTime - ownListAt > 2000 || ownKeys.Count == 0)
+            {
+                ownListAt = Game.GameTime;
+                ownKeys = BlipRegistry.OurHandles();
+                var keep = new HashSet<int>(ownKeys);
+                foreach (var k in own.Keys.Where(k => !keep.Contains(k)).ToList()) own.Remove(k);
+                if (ownCursor >= ownKeys.Count) ownCursor = 0;
+            }
+            for (int n = 0; n < perFrame && ownKeys.Count > 0; n++)
+            {
+                if (ownCursor >= ownKeys.Count) ownCursor = 0;
+                int h = ownKeys[ownCursor++];
+                RB rb; if (!own.TryGetValue(h, out rb)) own[h] = rb = new RB();
+                try
+                {
+                    if (!Function.Call<bool>(Hash.DOES_BLIP_EXIST, h)) { rb.Ok = false; continue; }
+                    var b = new Blip(h); int sp = Function.Call<int>(Hash.GET_BLIP_SPRITE, h);
+                    int alpha = Function.Call<int>(Hash.GET_BLIP_ALPHA, h);
+                    bool area = sp == 4 || sp == 5 || sp == 9 || sp == 10;
+                    rb.Ok = !area && alpha >= 30 && sp != (int)BlipSprite.Player && sp != (int)BlipSprite.North && sp != (int)BlipSprite.Waypoint;
+                    if (!rb.Ok) continue;
+                    rb.P = Function.Call<Vector3>(Hash.GET_BLIP_INFO_ID_COORD, h);
+                    rb.Icon = IconOf((BlipSprite)sp); rb.Size = rb.Icon == null ? 9f : 15f;
+                    rb.C = BlipColour((BlipColor)Function.Call<int>(Hash.GET_BLIP_COLOUR, h));
+                    rb.Route = Function.Call<bool>(Hash.DOES_BLIP_HAVE_GPS_ROUTE, h);
+                }
+                catch { rb.Ok = false; }
+            }
+        }
 
         private static string IconOf(BlipSprite s)
         {
