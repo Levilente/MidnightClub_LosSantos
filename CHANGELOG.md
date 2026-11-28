@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.69.1
+- Photo mode: saves every shot as a PNG to Documents\Midnight Club Los Santos\Photos (shown on screen); the whole world stops (time, clock, nearby cars and people frozen); Forza-style drone camera (left stick / WASD fly, right stick / mouse look, LT RT / Q E down and up, Shift / L3 fast, D-pad / arrows FOV, on a 60 m leash); Y / Space opens the settings (drone controls off while it is open), A / Enter shoots, B / Esc exits.
+
+
 ## 0.69.0
 - Settings: tyre wear, tyre temperature and brake heat can each be switched off (off = always optimal: fresh rubber, ideal temperature and pressure, full brake bite).
 - New suspension options (Platform & handling): drift suspension (angle-kit knuckles: much more lock, adjustable steering lock – only with it now), rally / off-road suspension (+6 cm ride height, softer, more travel), air suspension (hold D-pad down / X to dump and pump up; drop 0–15 cm in 0.1 cm steps and camber per cm in Wheels > Adjust fitment, visual and physical).
