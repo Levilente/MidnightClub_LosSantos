@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.70.2
+- Radar map redone: whole streets as continuous polylines (junction to junction, simplified), drawn at their real width so the two carriageways of a freeway read as one road, dark casing under a light fill, round joints (no more holes), classes (freeway, main road, street, dirt), bridges / tunnels at another height dimmed; north badge on the rim.
+
+
 ## 0.70.1
 - Radar icons: every kind of marker the mod uses gets its own badge (races / checkered flag, time trials, garages, garages for sale, dealerships, workshops, car meets, clubs, your cars and bikes, police with flashing red / blue, fuel, car wash, speed cameras, events), coloured by the marker colour; the waypoint is a pin; far markers sit on the rim.
 

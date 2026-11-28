@@ -51,6 +51,7 @@ namespace MidnightClub.UI
         // Our own round radar (Forza style), drawn from the road graph: turns with OUR camera (snap look included), rides on
         // its own G-force spring, zooms out with speed, shows the mod's blips and the GPS route (A* on the road graph).
         private static float camYawS, zoomS = 180f;
+        private static readonly List<Racing.RoadGraph.Poly> near = new List<Racing.RoadGraph.Poly>(); private static readonly HashSet<int> seen = new HashSet<int>();
         private static System.Collections.Generic.List<Vector3> route; private static Vector3 routeTo; private static int routeAt; private static volatile bool routeBusy;
         private sealed class RB { public Vector3 P; public Color C; public string Icon; public bool Pin, Police; public float Size; }
         private static System.Collections.Generic.List<RB> blips = new System.Collections.Generic.List<RB>(); private static int blipsAt;
@@ -134,21 +135,35 @@ namespace MidnightClub.UI
                 if (!ClipCircle(ref a, ref b, R)) return;
                 float dx = b.X - a.X, dy = b.Y - a.Y, len = (float)Math.Sqrt(dx * dx + dy * dy); if (len < 0.3f) return;
                 float mxp = (a.X + b.X) / 2f, myp = (a.Y + b.Y) / 2f;
-                Textures.DrawRotPhys("px", pcx + mxp / sw, pcy + myp / 720f, len + wpx * 0.6f, wpx, (float)(Math.Atan2(dy, dx) * 180.0 / Math.PI), col);
+                Textures.DrawRotPhys("px", pcx + mxp / sw, pcy + myp / 720f, len + Math.Min(wpx, 2f), wpx, (float)(Math.Atan2(dy, dx) * 180.0 / Math.PI), col);
             };
-            // roads
-            Racing.RoadGraph.Links(me, scale * 1.05f, (a, b, ln) =>
+            // roads: whole streets as continuous polylines, drawn at their real width (so the two carriageways of a
+            // freeway read as one road), a dark casing under a light fill, round joints, bridges and tunnels dimmed
+            Racing.RoadGraph.BuildPolysAsync();
+            if (Racing.RoadGraph.PolysReady)
             {
-                var pa = Racing.RoadGraph.Pos(a); var pb = Racing.RoadGraph.Pos(b);
-                float dz = Math.Abs((pa.Z + pb.Z) * 0.5f - me.Z);
-                var fa = Racing.RoadGraph.Flags(a);
-                bool fw = (fa & Racing.RoadGraph.NodeFlags.Freeway) != 0, dirt = (fa & Racing.RoadGraph.NodeFlags.Gravel) != 0;
-                if ((fa & Racing.RoadGraph.NodeFlags.Water) != 0) return;
-                int al = dz > 12f ? 70 : 200;
-                Color col = fw ? Color.FromArgb(al, 205, 205, 215) : dirt ? Color.FromArgb(al - 40, 170, 140, 110) : Color.FromArgb(al - 20, 150, 150, 165);
-                float wpx = (fw ? 3.2f : ln >= 3 ? 2.6f : 2.0f) * (220f / scale);
-                seg(map(pa.X, pa.Y), map(pb.X, pb.Y), Math.Max(1.2f, wpx), col);
-            });
+                Racing.RoadGraph.PolysNear(me, scale * 1.05f, near, seen);
+                float pxPerM = rPx / scale;
+                for (int pass = 0; pass < 2; pass++)
+                    foreach (var pl in near)
+                    {
+                        float wm = pl.Cls == 2 ? 20f : pl.Cls == 1 ? 12f : pl.Cls == 3 ? 6f : 8.5f;
+                        float wpx = Math.Max(pl.Cls == 2 ? 2.6f : 1.6f, wm * pxPerM) + (pass == 0 ? 2.2f : 0f);
+                        bool other = Math.Abs(pl.Z - me.Z) > 12f;
+                        Color col = pass == 0 ? Color.FromArgb(other ? 60 : 200, 6, 6, 10)
+                                  : pl.Cls == 2 ? Color.FromArgb(other ? 90 : 255, 232, 226, 214) : pl.Cls == 3 ? Color.FromArgb(other ? 70 : 220, 176, 150, 118)
+                                  : pl.Cls == 1 ? Color.FromArgb(other ? 80 : 245, 196, 198, 210) : Color.FromArgb(other ? 70 : 225, 150, 152, 166);
+                        PointF prev = map(pl.X[0], pl.Y[0]);
+                        for (int i = 1; i < pl.X.Length; i++)
+                        {
+                            var cur = map(pl.X[i], pl.Y[i]);
+                            seg(prev, cur, wpx, col);
+                            if (i < pl.X.Length - 1 && wpx > 2.5f && cur.X * cur.X + cur.Y * cur.Y < rPx * rPx * 0.92f)
+                                Textures.DrawRotPhys("mm_dot", pcx + cur.X / sw, pcy + cur.Y / 720f, wpx, wpx, 0f, col);   // round joint
+                            prev = cur;
+                        }
+                    }
+            }
             // GPS route
             UpdateRoute(me);
             var rt = route;
@@ -176,9 +191,16 @@ namespace MidnightClub.UI
             // you: the arrow points where the car points, relative to the camera
             float carH = car != null ? car.Heading : ped.Heading, rel = camYawS - carH;
             Textures.DrawRotPhys("mm_arrow", pcx, pcy, 15f, 15f, rel, Color.FromArgb(255, 255, 255, 255));
-            // north
+            // north: a badge riding the rim
             var n = map(me.X, me.Y + 10000f); float nd = (float)Math.Sqrt(n.X * n.X + n.Y * n.Y);
-            if (nd > 1f) { n = new PointF(n.X / nd * rPx * 1.0f, n.Y / nd * rPx * 1.0f); Ds.TM("N", Ds.UX(pcx + n.X / sw), Ds.UY(pcy + n.Y / 720f), 0.26f, Th.Accent, Ds.Display, GTA.UI.Alignment.Center); }
+            if (nd > 1f)
+            {
+                n = new PointF(n.X / nd * rPx * 1.04f, n.Y / nd * rPx * 1.04f);
+                float nx = pcx + n.X / sw, ny = pcy + n.Y / 720f;
+                Textures.DrawRotPhys("mm_dot", nx, ny, 17f, 17f, 0f, Color.FromArgb(235, 8, 8, 14));
+                Textures.DrawRotPhys("mm_dot", nx, ny, 14f, 14f, 0f, Th.Accent);
+                Ds.TM("N", Ds.UX(nx), Ds.UY(ny), 0.22f, Color.White, Ds.Display, GTA.UI.Alignment.Center);
+            }
         }
 
         private static void CollectBlips()

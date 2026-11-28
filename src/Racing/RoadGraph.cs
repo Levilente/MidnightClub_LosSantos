@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
@@ -87,6 +88,91 @@ namespace MidnightClub.Racing
         }
 
         public static Vector3 Pos(int i) { return new Vector3(xs[i], ys[i], zs[i]); }
+        // ------------------------------------------------------------------ map polylines (radar)
+        /// <summary>A road for the map: a chain of links between junctions, simplified, with its class (0 minor, 1 main,
+        /// 2 freeway, 3 dirt) and mean height.</summary>
+        public sealed class Poly { public float[] X, Y; public float Z; public int Cls; public float MinX, MinY, MaxX, MaxY; }
+        private static List<Poly> polys; private static Dictionary<long, List<int>> polyGrid; private static volatile bool polysBuilding;
+        private const float PCell = 200f;
+        public static bool PolysReady { get { return polys != null; } }
+        /// <summary>Builds the map polylines once on a worker thread.</summary>
+        public static void BuildPolysAsync()
+        {
+            if (polys != null || polysBuilding || !loaded) return;
+            polysBuilding = true;
+            System.Threading.ThreadPool.QueueUserWorkItem(_ => { try { BuildPolys(); } catch (Exception ex) { Log.Error("Map polylines", ex); } finally { polysBuilding = false; } });
+        }
+        private static void BuildPolys()
+        {
+            int n = xs.Length; var deg = new int[n];
+            for (int i = 0; i < n; i++) deg[i] = off[i + 1] - off[i];
+            var used = new HashSet<long>(); var list = new List<Poly>();
+            Func<int, int, long> ek = (a, b) => a < b ? ((long)a << 32) | (uint)b : ((long)b << 32) | (uint)a;
+            Action<int, int> walk = (start, first) =>
+            {
+                var chain = new List<int> { start }; int prev = start, cur = first;
+                used.Add(ek(start, first));
+                while (true)
+                {
+                    chain.Add(cur);
+                    if (deg[cur] != 2 || cur == start) break;
+                    int nx = adj[off[cur]] == prev ? adj[off[cur] + 1] : adj[off[cur]];
+                    long k = ek(cur, nx); if (used.Contains(k)) break; used.Add(k);
+                    prev = cur; cur = nx;
+                }
+                if (chain.Count < 2) return;
+                // class from the chain's nodes and lanes
+                int fw = 0, gr = 0, wt = 0, big = 0; float z = 0f;
+                foreach (int c in chain) { byte f = fl[c]; if ((f & (byte)NodeFlags.Freeway) != 0) fw++; if ((f & (byte)NodeFlags.Gravel) != 0) gr++; if ((f & (byte)NodeFlags.Water) != 0) wt++; z += zs[c]; }
+                if (wt * 2 > chain.Count) return;
+                for (int k = off[chain[0]]; k < off[chain[0] + 1]; k++) if (adj[k] == chain[1]) { int ln = (lanes[k] & 15) + (lanes[k] >> 4); if (ln >= 4) big = 1; }
+                int cls = fw * 2 > chain.Count ? 2 : gr * 2 > chain.Count ? 3 : big == 1 || (fl[chain[0]] & (byte)NodeFlags.Gps) != 0 && (fl[chain[chain.Count - 1]] & (byte)NodeFlags.Gps) != 0 && chain.Count > 6 ? 1 : 0;
+                // Douglas-Peucker
+                var keep = new bool[chain.Count]; keep[0] = keep[chain.Count - 1] = true; Simplify(chain, 0, chain.Count - 1, 1.6f, keep);
+                var px = new List<float>(); var py = new List<float>();
+                for (int k = 0; k < chain.Count; k++) if (keep[k]) { px.Add(xs[chain[k]]); py.Add(ys[chain[k]]); }
+                var p = new Poly { X = px.ToArray(), Y = py.ToArray(), Z = z / chain.Count, Cls = cls, MinX = px.Min(), MaxX = px.Max(), MinY = py.Min(), MaxY = py.Max() };
+                list.Add(p);
+            };
+            for (int i = 0; i < n; i++) if (deg[i] != 2) for (int k = off[i]; k < off[i + 1]; k++) if (!used.Contains(ek(i, adj[k]))) walk(i, adj[k]);
+            for (int i = 0; i < n; i++) for (int k = off[i]; k < off[i + 1]; k++) if (!used.Contains(ek(i, adj[k]))) walk(i, adj[k]);   // closed loops
+            var g = new Dictionary<long, List<int>>();
+            for (int i = 0; i < list.Count; i++)
+            {
+                var p = list[i];
+                for (int gx = (int)Math.Floor(p.MinX / PCell); gx <= (int)Math.Floor(p.MaxX / PCell); gx++)
+                    for (int gy = (int)Math.Floor(p.MinY / PCell); gy <= (int)Math.Floor(p.MaxY / PCell); gy++)
+                    { long kk = Key(gx, gy); List<int> l; if (!g.TryGetValue(kk, out l)) g[kk] = l = new List<int>(); l.Add(i); }
+            }
+            polyGrid = g; polys = list;
+            Log.Info("Map polylines: " + list.Count + " roads, " + list.Sum(p => p.X.Length) + " points");
+        }
+        private static void Simplify(List<int> c, int a, int b, float tol, bool[] keep)
+        {
+            if (b <= a + 1) return;
+            float ax = xs[c[a]], ay = ys[c[a]], bx = xs[c[b]], by = ys[c[b]], dx = bx - ax, dy = by - ay, L = (float)Math.Sqrt(dx * dx + dy * dy);
+            int best = -1; float bd = tol;
+            for (int i = a + 1; i < b; i++)
+            {
+                float px = xs[c[i]] - ax, py = ys[c[i]] - ay;
+                float d = L < 0.01f ? (float)Math.Sqrt(px * px + py * py) : Math.Abs(px * dy - py * dx) / L;
+                if (d > bd) { bd = d; best = i; }
+            }
+            if (best < 0) return;
+            keep[best] = true; Simplify(c, a, best, tol, keep); Simplify(c, best, b, tol, keep);
+        }
+        /// <summary>The map roads touching the square around c (each once).</summary>
+        public static void PolysNear(Vector3 c, float r, List<Poly> outList, HashSet<int> seen)
+        {
+            outList.Clear(); seen.Clear(); var g = polyGrid; var ps = polys; if (g == null || ps == null) return;
+            for (int gx = (int)Math.Floor((c.X - r) / PCell); gx <= (int)Math.Floor((c.X + r) / PCell); gx++)
+                for (int gy = (int)Math.Floor((c.Y - r) / PCell); gy <= (int)Math.Floor((c.Y + r) / PCell); gy++)
+                {
+                    List<int> l; if (!g.TryGetValue(Key(gx, gy), out l)) continue;
+                    foreach (int i in l) if (seen.Add(i)) { var p = ps[i]; if (p.MaxX >= c.X - r && p.MinX <= c.X + r && p.MaxY >= c.Y - r && p.MinY <= c.Y + r) outList.Add(p); }
+                }
+        }
+
         /// <summary>Every road link with at least one end within r of c (each once): a, b node indices and the lane count.</summary>
         public static void Links(Vector3 c, float r, Action<int, int, int> f)
         {
