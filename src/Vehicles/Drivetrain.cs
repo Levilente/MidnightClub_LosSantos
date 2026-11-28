@@ -98,6 +98,21 @@ namespace MidnightClub.Vehicles
         }
 
         /// <summary>Real data for any vehicle on screen (showroom, garage): the gearbox it will have when it's yours.</summary>
+        /// <summary>A race opponent's car with the tyre compound it was given for the race (matched to yours).</summary>
+        public static Live ForRacer(Vehicle car, int compound)
+        {
+            try
+            {
+                if (car == null || !car.Exists()) return null;
+                var s = RealData.For(car); var h = car.HandlingData;
+                int stockGears = Physics.SimPhysics.Instance != null ? Physics.SimPhysics.Instance.StockGears(car) : h.InitialDriveGears;
+                int gears = SpawnGears(null, stockGears, RealData.PlannedGears(car.Model.Hash, stockGears));
+                float mass = Physics.SimPhysics.Instance != null ? Physics.SimPhysics.Instance.StockMass(car) : h.Mass;
+                return BuildWith(car, null, s, Math.Max(0, Math.Min(5, compound)), mass, gears);
+            }
+            catch (Exception ex) { Core.Log.Error("Spec racer", ex); return null; }
+        }
+
         public static Live ForDisplay(Vehicle car, OwnedVehicle r)
         {
             try

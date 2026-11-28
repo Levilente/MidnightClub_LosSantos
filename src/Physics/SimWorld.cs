@@ -50,6 +50,8 @@ namespace MidnightClub.Physics
         public const int VP = 250, CurveN = 48;
         /// <summary>Opponents in the current race (handles), set by the race code: they get the race assists.</summary>
         public static readonly HashSet<int> Rivals = new HashSet<int>();
+        /// <summary>Tyre compound given to each race opponent (matched to the player's).</summary>
+        public static readonly Dictionary<int, int> RacerCompound = new Dictionary<int, int>();
         public static bool Available { get; private set; }
         public static int Count { get; private set; }
 
@@ -229,19 +231,9 @@ namespace MidnightClub.Physics
                 e.Seen = true;
                 if (power.ContainsKey(car.Handle)) PowerOf(car);
                 if (Game.GameTime < e.Refresh && e.Addr == car.MemoryAddress.ToInt64()) continue;
-                if (++built > 5) { e.Seen = true; continue; }           // spread the work: at most 5 vehicles (re)built per scan (twice as many scans)
-                e.Refresh = Game.GameTime + 5000; e.Addr = car.MemoryAddress.ToInt64();
-                try
-                {
-                    var L = Vehicles.Drivetrain.ForDisplay(car, null); if (L == null) continue;
-                    ModelHandling(car, L);
-                    var p = Build(car, L, null, cfg, false, Rivals.Contains(car.Handle));
-                    if (p != null) MCP_VehSet(e.Addr, p, p.Length);
-                    // GTA's own gearbox shifts on the real ratios
-                    var tops = new float[L.Gear.Gears]; for (int i = 0; i < tops.Length; i++) tops[i] = L.Gear.Speed(i + 1, L.Spec.Redline);
-                    VehMem.WriteRatios(car, tops);
-                }
-                catch (Exception ex) { Core.Log.Error("Native world vehicle", ex); }
+                bool racer = Rivals.Contains(car.Handle);
+                if (!racer && ++built > 5) { e.Seen = true; continue; }  // spread the work: at most 5 traffic cars (re)built per scan; racers always
+                BuildEntry(e, car, cfg, racer);
             }
             var gone = new List<int>();
             foreach (var kv in reg) if (!kv.Value.Seen) gone.Add(kv.Key);
@@ -249,6 +241,38 @@ namespace MidnightClub.Physics
             if (playerAddr != 0) live.Add(playerAddr);
             foreach (var h in gone) { try { if (!live.Contains(reg[h].Addr)) MCP_VehDrop(reg[h].Addr); } catch { } reg.Remove(h); power.Remove(h); }
             Count = MCP_VehCount();
+        }
+
+        private static void BuildEntry(Entry e, Vehicle car, Core.Config cfg, bool racer)
+        {
+            e.Refresh = Game.GameTime + (racer ? 1500 : 5000); e.Addr = car.MemoryAddress.ToInt64();
+            try
+            {
+                int cmp; var L = racer && RacerCompound.TryGetValue(car.Handle, out cmp) ? Vehicles.Drivetrain.ForRacer(car, cmp) : Vehicles.Drivetrain.ForDisplay(car, null); if (L == null) return;
+                ModelHandling(car, L);
+                var p = Build(car, L, null, cfg, false, racer);
+                if (p != null) MCP_VehSet(e.Addr, p, p.Length);
+                // GTA's own gearbox shifts on the real ratios
+                var tops = new float[L.Gear.Gears]; for (int i = 0; i < tops.Length; i++) tops[i] = L.Gear.Speed(i + 1, L.Spec.Redline);
+                VehMem.WriteRatios(car, tops);
+            }
+            catch (Exception ex) { Core.Log.Error("Native world vehicle", ex); }
+        }
+
+        /// <summary>A racer's car joins the native simulation right now (not on the next scan): its parameters are built at
+        /// once, and racers are never treated as parked cars (a car spawned before its driver sat in it used to keep its
+        /// handbrake on until the next refresh).</summary>
+        public static void Track(Vehicle car)
+        {
+            try
+            {
+                if (!Available || car == null || !car.Exists()) return;
+                Rivals.Add(car.Handle);
+                Entry e; if (!reg.TryGetValue(car.Handle, out e)) { e = new Entry { Car = car, Addr = car.MemoryAddress.ToInt64() }; reg[car.Handle] = e; }
+                e.Seen = true;
+                BuildEntry(e, car, Core.Config.Current, true);
+            }
+            catch (Exception ex) { Core.Log.Error("Track racer", ex); }
         }
 
         /// <summary>Real mass and a minimal GTA drag (aero is simulated) in the model's handling; restored on exit.
@@ -281,7 +305,7 @@ namespace MidnightClub.Physics
         {
             var s = L.Spec; var t = L.Tyre; var h = car.HandlingData;
             int wc = Math.Min(10, car.Wheels.Count);
-            bool parked = !player && (car.Driver == null || !car.Driver.Exists());
+            bool parked = !player && !rival && (car.Driver == null || !car.Driver.Exists());   // racers are never parked cars
             float wet = 1f - t.WetLoss * Math.Max(0f, Math.Min(1f, WorldSim.Weather.Wetness));
             int tcs, abs, esc;
             if (player) { tcs = cfg.TcsLevel; abs = cfg.AbsLevel; esc = cfg.EscLevel; }
@@ -505,7 +529,7 @@ namespace MidnightClub.Physics
         {
             if (reg.Count == 0 && models.Count == 0 && !PlayerActive) return;
             try { if (avail == 1) MCP_VehDropAll(); } catch { }
-            reg.Clear(); Rivals.Clear(); power.Clear();
+            reg.Clear(); Rivals.Clear(); RacerCompound.Clear(); power.Clear();
             foreach (var k in new List<int>(models.Keys)) ReleaseModel(k);
             PlayerActive = false; playerHandle = 0; playerAddr = 0; Count = 0; TcsOn = AbsOn = EscOn = false; Rpm = 0f;
         }

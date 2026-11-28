@@ -445,7 +445,7 @@ namespace MidnightClub.Racing
             if (rivalSpec != null && rivalSpec.Car != null && !r.Scored)
             {
                 session.SpawnOpponents(new[] { rivalSpec.Name }, new[] { rivalSpec.Car }, r.Start, heading, saves.Data.RacesStarted);
-                foreach (var x in session.Racers) if (!x.IsPlayer) { x.Skill = rivalSpec.Skill * Config.Current.AiSkill; if (x.Blip != null && x.Blip.Exists()) x.Blip.Color = BlipColor.Purple; }
+                foreach (var x in session.Racers) if (!x.IsPlayer) { x.Skill *= rivalSpec.Skill; if (x.Blip != null && x.Blip.Exists()) x.Blip.Color = BlipColor.Purple; }
             }
             else if (r.HasOpponents)
             {
@@ -467,21 +467,25 @@ namespace MidnightClub.Racing
             Log.Info("Race " + r.Id + " started with " + (session.Racers.Count - 1) + " opponents");
         }
 
-        /// <summary>Opponent cars matched to the player's car tier (head-to-head rivals one tier up).</summary>
+        /// <summary>Opponent cars matched to YOUR car: the closest performance index (an S-class build meets S-class
+        /// cars; head-to-head rivals a little above), within the event's vehicle kind (bikes, off-road, road).</summary>
         private List<VehicleInfo> PickCars(Vehicle playerCar, int n, RaceDefinition r)
         {
             var pinfo = registry.Get(playerCar.Model.Hash);
-            string tier = vehicles.CurrentRecord != null ? PerformanceIndex.ClassOf(PerformanceIndex.Of(vehicles.CurrentRecord)) : (pinfo != null ? pinfo.Tier : "C");
-            string[] tiers = { "D", "C", "B", "A", "S", "X" };
-            int ti = Array.IndexOf(tiers, tier); if (r.Kind == RaceType.HeadToHead) ti = Math.Min(5, ti + 1);
+            int ppi = vehicles.CurrentRecord != null ? PerformanceIndex.Of(vehicles.CurrentRecord) : PerformanceIndex.Of(pinfo);
+            if (r.Kind == RaceType.HeadToHead) ppi += 40;
             bool bikes = pinfo != null && pinfo.Class == VehicleClass.Motorcycles;
             bool dirt = r.Discipline == Discipline.Offroad;
-            var pool = registry.All.Where(v => v.Enabled && (v.Class == VehicleClass.Motorcycles) == bikes && v.Class != VehicleClass.OpenWheel && (dirt ? (v.Class == VehicleClass.OffRoad || v.Class == VehicleClass.SUVs || bikes) : (v.Class != VehicleClass.OffRoad && v.Class != VehicleClass.SUVs)))
-                .Where(v => Math.Abs(Array.IndexOf(tiers, v.Tier) - ti) <= 0).ToList();
+            var pool = registry.All.Where(v => v.Enabled && (v.Class == VehicleClass.Motorcycles) == bikes && v.Class != VehicleClass.OpenWheel && (dirt ? (v.Class == VehicleClass.OffRoad || v.Class == VehicleClass.SUVs || bikes) : (v.Class != VehicleClass.OffRoad && v.Class != VehicleClass.SUVs && v.Class != VehicleClass.Vans && v.Class != VehicleClass.Commercial && v.Class != VehicleClass.Industrial && v.Class != VehicleClass.Utility && v.Class != VehicleClass.Service && v.Class != VehicleClass.Emergency && v.Class != VehicleClass.Military))).ToList();
             if (pool.Count < 3 && dirt) pool = registry.All.Where(v => v.Enabled && v.Class == VehicleClass.OffRoad).ToList();
             if (pool.Count < 3) pool = registry.All.Where(v => v.Enabled && v.Class == VehicleClass.Sports).ToList();
+            // the closest performance first; take a field a bit bigger than the grid so it varies
+            var near = pool.OrderBy(v => Math.Abs(PerformanceIndex.Of(v) - ppi)).Take(Math.Max(8, n * 3)).ToList();
             var rnd = new Random(saves.Data.RacesStarted * 31 + 7);
-            return Enumerable.Range(0, n).Select(_ => pool[rnd.Next(pool.Count)]).ToList();
+            var pick = near.OrderBy(_ => rnd.Next()).Take(n).ToList();
+            while (pick.Count < n && near.Count > 0) pick.Add(near[rnd.Next(near.Count)]);
+            Log.Info("Grid for PI " + ppi + ": " + string.Join(", ", pick.Select(v => v.Name + " (" + PerformanceIndex.Of(v) + ")").ToArray()));
+            return pick;
         }
 
         private void TickSession()

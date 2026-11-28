@@ -16,7 +16,7 @@ namespace MidnightClub.Racing
     {
         public string Name; public bool IsPlayer;
         public Ped Ped; public Vehicle Car; public Blip Blip;
-        public int Cp; public bool Finished; public int FinishTime; public float Skill = 1f;
+        public int Cp; public bool Finished; public int FinishTime; public float Skill = 1f; public bool GtaDrive; public int SlowSince = -1; public int Compound;
         public int StuckSince = -1, LastTask; public bool NearMode;
         public float Progress;   // for ranking
         public bool Out;         // eliminated
@@ -102,8 +102,12 @@ namespace MidnightClub.Racing
                     car.IsInvincible = false;
                     Function.Call(Hash.SET_VEHICLE_EXPLODES_ON_HIGH_EXPLOSION_DAMAGE, car, false);
                     var b = UI.BlipRegistry.Own(car.AddBlip()); b.Color = BlipColor.Red; b.Scale = 0.7f; b.Name = names[i]; b.IsShortRange = false;
-                    Racers.Add(new Racer { Name = names[i], Ped = ped, Car = car, Blip = b, Skill = (0.92f + (float)rnd.NextDouble() * 0.16f) * Core.Config.Current.AiSkill });
-                    Physics.SimWorld.Rivals.Add(car.Handle);   // race assists on the native simulation
+                    // matched to your car: your tyre class, and engine power scaled so its power-to-weight is close to
+                    // yours (difficulty decides how close); the native simulation takes the car right away
+                    int cmp = MatchCompound(); Physics.SimWorld.RacerCompound[car.Handle] = cmp;
+                    float powM = MatchPower(car, cmp);
+                    Racers.Add(new Racer { Name = names[i], Ped = ped, Car = car, Blip = b, Compound = cmp, Skill = (0.95f + (float)rnd.NextDouble() * 0.1f) * powM });
+                    Physics.SimWorld.Track(car);
                 }
                 catch (Exception ex) { Log.Error("Spawning opponent", ex); }
             }
@@ -173,13 +177,38 @@ namespace MidnightClub.Racing
                 finally { lineBusy = false; }
             });
         }
-        private bool OwnDriver(Racer r) { return raceLine != null && !r.IsPlayer && !r.IsCrew && Physics.SimWorld.Available && Core.Config.Current.NativePhysics; }
+        private bool OwnDriver(Racer r) { return raceLine != null && !r.IsPlayer && !r.IsCrew && !r.GtaDrive && Physics.SimWorld.Available && Core.Config.Current.NativePhysics; }
+
+        /// <summary>How close the opponents get to the limit and to your power-to-weight, per difficulty (Easy .. Unbeatable).</summary>
+        private static float DiffFrac { get { return new[] { 0.84f, 0.91f, 0.95f, 0.98f, 1.0f, 1.02f }[Math.Max(0, Math.Min(5, Core.Config.Current.Difficulty))]; } }
+        private static int MatchCompound()
+        {
+            var rec = Vehicles.VehicleManager.Instance != null ? Vehicles.VehicleManager.Instance.CurrentRecord : null;
+            int c = rec != null ? rec.TyreCompound : 0; return c == 4 ? 1 : Math.Max(0, Math.Min(3, c));   // drift tyres: race them on sport tyres
+        }
+        private static float MatchPower(Vehicle car, int cmp)
+        {
+            try
+            {
+                var vm = Vehicles.VehicleManager.Instance; var pc = vm != null ? vm.Current : null; if (pc == null || !pc.Exists()) return 1f;
+                var lp = Vehicles.Drivetrain.ForDisplay(pc, vm.CurrentRecord); var la = Vehicles.Drivetrain.ForRacer(car, cmp);
+                if (lp == null || la == null || la.Engine.PeakHp < 10f || lp.Mass < 100f || la.Mass < 100f) return 1f;
+                float ratio = (lp.Engine.PeakHp / lp.Mass) / (la.Engine.PeakHp / la.Mass) * DiffFrac;
+                return Math.Max(0.85f, Math.Min(1.8f, ratio));
+            }
+            catch { return 1f; }
+        }
         private AiDriver DriverOf(Racer r)
         {
             AiDriver d; if (drivers.TryGetValue(r, out d)) return d;
-            // usable grip from the difficulty (medium ~0.9 g on road tyres), a little spread per driver
-            float k = (Core.Config.Current.AiSkill - 0.84f) / 0.31f, g = (0.8f + 0.24f * k) * Math.Max(0.94f, Math.Min(1.06f, r.Skill / Core.Config.Current.AiSkill));
-            d = new AiDriver(raceLine, g, g * 0.95f); drivers[r] = d;
+            // usable grip: the car's real tyres (the compound it was given), driven this close to the limit by difficulty,
+            // with a little spread per driver
+            float mu = 1.0f;
+            try { var L = Vehicles.Drivetrain.ForRacer(r.Car, r.Compound); if (L != null && L.Tyre != null) mu = Math.Max(0.7f, Math.Min(1.6f, L.Tyre.MuY)); } catch { }
+            float spread = 0.97f + (Math.Abs(r.Name != null ? r.Name.GetHashCode() : 0) % 7) * 0.01f;
+            float g = mu * DiffFrac * spread;
+            d = new AiDriver(raceLine, g, g * 0.96f); drivers[r] = d;
+            Core.Log.Info("Racer " + r.Name + ": " + r.Car.DisplayName + ", tyres mu " + mu.ToString("0.00") + ", drives at " + g.ToString("0.00") + " g, power x" + r.Skill.ToString("0.00"));
             try { Function.Call(Hash.CLEAR_PED_TASKS, r.Ped); Function.Call(Hash.SET_BLOCKING_OF_NON_TEMPORARY_EVENTS, r.Ped, true); } catch { }
             return d;
         }
@@ -205,7 +234,7 @@ namespace MidnightClub.Racing
                 {
                     Running = true; StartTime = now; Freeze(false);
                     Function.Call(Hash.PLAY_SOUND_FRONTEND, -1, "GO", "HUD_MINI_GAME_SOUNDSET", true);
-                    foreach (var r in Racers) if (!r.IsPlayer) Task(r);
+                    foreach (var r in Racers) if (!r.IsPlayer) { if (r.Car != null && r.Car.Exists() && !r.IsCrew) Physics.SimWorld.Track(r.Car); Task(r); }
                     Launch();
                     if (Def.HotPursuit && Police.PursuitManager.Instance != null) Police.PursuitManager.Instance.StartHot(2);
                 }
@@ -242,6 +271,17 @@ namespace MidnightClub.Racing
                 bool ctrl = !(r.IsCrew && r.Role != "Drafter");
                 if (AiPassed(r)) { Advance(r, now); if (!r.Finished && ctrl) Task(r); }
                 else if (ctrl && (now - r.LastTask > 4000 || (r.Car.Position.DistanceTo(Cps[r.Cp]) < 55f) != r.NearMode)) Task(r);
+                // watchdog: an own-driven racer that sits still after the start goes back to GTA's driver (never a parked grid)
+                if (Running && OwnDriver(r))
+                {
+                    if (r.Car.Speed > 1.5f) r.SlowSince = -1;
+                    else if (r.SlowSince < 0) r.SlowSince = now;
+                    else if (now - r.SlowSince > 4000 && now - StartTime > 2500)
+                    {
+                        r.GtaDrive = true; drivers.Remove(r); Physics.SimWorld.Release(r.Car); Task(r);
+                        Core.Log.Warn("Racer " + r.Name + " did not move: handed to GTA's driver");
+                    }
+                }
                 if (OwnDriver(r))
                 {
                     if (now - othersAt > 300) { othersAt = now; aiOthers.Clear(); try { aiOthers.AddRange(World.GetNearbyVehicles(p.Car != null && p.Car.Exists() ? p.Car.Position : r.Car.Position, 250f)); } catch { } }
@@ -903,7 +943,7 @@ namespace MidnightClub.Racing
         // ------------------------------------------------------------------ cleanup
         public void Cleanup()
         {
-            foreach (var r in Racers) try { if (r.Car != null) { Physics.SimWorld.Rivals.Remove(r.Car.Handle); if (!r.IsPlayer) Physics.SimWorld.Release(r.Car); } } catch { }
+            foreach (var r in Racers) try { if (r.Car != null) { Physics.SimWorld.Rivals.Remove(r.Car.Handle); Physics.SimWorld.RacerCompound.Remove(r.Car.Handle); if (!r.IsPlayer) Physics.SimWorld.Release(r.Car); } } catch { }
             foreach (var pr in pillarProps) try { if (pr.Exists()) pr.Delete(); } catch { }
             pillarProps.Clear();
             if (Rival != null) Rival.Delete();

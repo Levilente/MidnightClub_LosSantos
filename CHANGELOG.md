@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.73.1
+- Race AI fix: opponents stood still at the start. A racer spawned before its driver sat in it was simulated as a parked car (handbrake on) until the next refresh, and our racing driver had already taken over from GTA's. Racers now join the native simulation at once, are never parked, refresh every 1.5 s, and a watchdog hands any racer that hasn't moved 4 s after the start back to GTA's driver.
+- Competitive, matched grids: opponents are picked by performance index closest to YOUR car (S build meets S cars; head-to-head a little above), get your tyre class, and their engine power is scaled so their power-to-weight matches yours by difficulty (Novice 84 % ... Medium 95 % ... Unbeatable 102 %). Our racing driver uses the car's real tyre grip at the same difficulty fraction (was a fixed ~0.9 g, far below race tyres). Rival duels keep the matching on top of the rival's own edge.
+- Log: each racer's car, grip and power factor, and the grid with PIs.
+
+
 ## 0.73.0
 - Event calendar: ~415 open-world events of every kind generated from the road graph (sprints, circuits, runs, time attacks, eliminations, bike sprints, hot pursuits, drift touge, drag, gymkhana, trail, rally, hill climb, cross country), tiers 1-5 with REP gates, night-only and hot-pursuit variants. Generated once on a low-priority worker (~4 s), cached in data/events.json. Discover them by driving near the purple ? markers.
 - Context: every event has a host and a crew (eight crews with turf around the map) and a story line shown in the lobby and the event list.
