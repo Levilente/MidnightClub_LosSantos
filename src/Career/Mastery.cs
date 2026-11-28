@@ -48,7 +48,7 @@ namespace MidnightClub.Career
             if (!seen.TryGetValue(r.Id, out was)) { seen[r.Id] = l; return; }
             if (l <= was) return;
             seen[r.Id] = l;
-            long bonus = 1500L * l;
+            long bonus = 1000L * l;
             money.Earn(bonus, 50L * l, "mastery", r.Title() + " mastery " + l, "mastery:" + r.Id + ":" + l);
             Shard.Mid(l >= MaxLevel ? "CAR MASTERED" : "CAR MASTERY " + l, r.Title().ToUpperInvariant() + "  ·  +$" + bonus.ToString("N0") + "  ·  +" + ((l - 1) * 3) + "% race winnings in this car", Shard.Gold, 4500);
         }

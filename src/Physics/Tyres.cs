@@ -20,6 +20,9 @@ namespace MidnightClub.Physics
             public float TOpt = 75f, TWin = 40f, ColdLoss = 0.06f, HotLoss = 0.12f, POpt = 34f, Relax = 0.45f;   // working temperature (C), grip lost cold / hot, best hot pressure (psi), relaxation length (m)
         }
 
+        /// <summary>Overall grip lift for road / track rubber (drift and drag tyres unchanged): less push, less snap.</summary>
+        public const float GripBuff = 1.07f;
+
         // factory / aftermarket / special types
         public const int Vintage = 0, Touring = 1, Uhp = 2, Sport = 3, Semi = 4, Slick = 5, Drift = 6, Drag = 7, BikeSport = 8, BikeTrack = 9, Knobbly = 10;
         public static readonly Mf[] Types =
@@ -39,7 +42,8 @@ namespace MidnightClub.Physics
 
         private static Mf M(int id, string n, float muY, float muX, float ls, float by, float cy, float ey, float bx, float cx, float ex, float wet, float off)
         {
-            var m = new Mf { Id = id, Name = n, MuY = muY, MuX = muX, LoadSens = ls, By = by, Cy = cy, Ey = ey, Bx = bx, Cx = cx, Ex = ex, WetLoss = wet, OffroadLoss = off };
+            float gb = id == Drift || id == Drag ? 1f : GripBuff;
+            var m = new Mf { Id = id, Name = n, MuY = muY * gb, MuX = muX * gb, LoadSens = ls * (id == Drift ? 1f : 0.8f), By = by, Cy = cy, Ey = ey, Bx = bx, Cx = cx, Ex = ex, WetLoss = wet, OffroadLoss = off };
             if (id == Slick || id == Semi) m.Rb1 = 13f;
             if (id == Drag) { m.Rolling = 0.02f; m.Rb1 = 9f; }
             if (id == Knobbly) m.Rolling = 0.02f;

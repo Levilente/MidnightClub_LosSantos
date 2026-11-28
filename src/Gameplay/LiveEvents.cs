@@ -32,7 +32,7 @@ namespace MidnightClub.Gameplay
     }
 
     /// <summary>Live events (Forzathon-style): every ~18 minutes an eight-minute challenge pops up for everyone in the
-    /// world: earn style points, win an outrun, set a trap record, land a big jump... Done in time: cash and a Wheelspin.</summary>
+    /// world: earn style points, win an outrun, set a trap record, land a big jump... Done in time: cash and XP.</summary>
     public sealed class LiveEvents
     {
         private sealed class Ev { public string Kind, Text; public long Target; public bool Max; }
@@ -61,9 +61,9 @@ namespace MidnightClub.Gameplay
             progress = max || cur.Max ? Math.Max(progress, amount) : progress + amount;
             if (progress >= cur.Target)
             {
-                money.Earn(8000, 150, "live", "Live event: " + cur.Text, null);
-                saves.Data.Wheelspins++; saves.IsDirty = true;
-                Shard.Mid("LIVE EVENT COMPLETE", cur.Text.ToUpperInvariant() + "  ·  +$8,000  ·  WHEELSPIN", Shard.Gold, 4000);
+                money.Earn(4000, 150, "live", "Live event: " + cur.Text, null);
+                if (Career.Progression.Instance != null) Career.Progression.Instance.Award(500, "Live event");
+                Shard.Mid("LIVE EVENT COMPLETE", cur.Text.ToUpperInvariant() + "  ·  +$4,000", Shard.Gold, 4000);
                 cur = null; next = Game.GameTime + 18 * 60000;
             }
         }
@@ -75,7 +75,7 @@ namespace MidnightClub.Gameplay
             {
                 if (now < next || RaceManager.IsRacing) return;
                 cur = Pool[rnd.Next(Pool.Length)]; progress = 0; ends = now + 8 * 60000;
-                Toast.Post("~y~LIVE EVENT~s~: " + cur.Text + " in the next 8 minutes. Prize: $8,000 and a Wheelspin.", true);
+                Toast.Post("~y~LIVE EVENT~s~: " + cur.Text + " in the next 8 minutes. Prize: $4,000.", true);
                 return;
             }
             int left = ends - now;

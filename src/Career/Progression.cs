@@ -51,7 +51,7 @@ namespace MidnightClub.Career
         }
 
         // ------------------------------------------------------------------ levels
-        public static long XpForLevel(int level) { return level <= 1 ? 0 : (long)(level - 1) * 900 + (long)(level - 1) * (level - 2) * 110; }
+        public static long XpForLevel(int level) { long n = level - 1; return level <= 1 ? 0 : n * 1200 + n * n * 180; }   // level 10 ≈ 25k XP, 25 ≈ 133k, 50 ≈ 490k: a real grind
         public int Level { get { long xp = saves.Data == null ? 0 : saves.Data.Xp; int l = 1; while (l < MaxLevel && xp >= XpForLevel(l + 1)) l++; return l; } }
         public float LevelProgress
         {
@@ -74,12 +74,11 @@ namespace MidnightClub.Career
         private static List<Reward> BuildRewards()
         {
             var l = new List<Reward>();
-            for (int i = 2; i <= MaxLevel; i++) l.Add(new Reward { Level = i, Cash = 1500 + i * 600, Text = "$" + (1500 + i * 600).ToString("N0") });
+            for (int i = 2; i <= MaxLevel; i++) l.Add(new Reward { Level = i, Cash = 1000 + i * 300, Text = "$" + (1000 + i * 300).ToString("N0") });
             Action<int, string, string> car = (lv, model, name) => { var r = l.First(x => x.Level == lv); r.Car = model; r.Text += " + " + name; };
             Action<int, int> barn = (lv, i) => { var r = l.First(x => x.Level == lv); r.Barn = i; r.Text += " + barn find rumour"; };
             barn(3, 0); barn(7, 1); barn(12, 2); barn(17, 3); barn(23, 4); barn(30, 5);
-            car(5, "sultan", "Karin Sultan"); car(10, "elegy2", "Annis Elegy RH8"); car(15, "jester", "Dinka Jester");
-            car(20, "banshee2", "Bravado Banshee 900R"); car(25, "comet2", "Pfister Comet"); car(35, "zentorno", "Pegassi Zentorno"); car(50, "entityxf", "Overflod Entity XF");
+            car(10, "futo", "Karin Futo"); car(20, "sultan", "Karin Sultan"); car(30, "elegy2", "Annis Elegy RH8"); car(40, "jester", "Dinka Jester"); car(50, "entityxf", "Overflod Entity XF");
             return l;
         }
 
@@ -87,9 +86,7 @@ namespace MidnightClub.Career
         {
             saves.Data.LevelRewarded = level;
             var r = Rewards.FirstOrDefault(x => x.Level == level);
-            bool super = level % 5 == 0;
-            if (super) saves.Data.SuperWheelspins++; else saves.Data.Wheelspins++;
-            Shard.Big("LEVEL " + level, (r != null ? r.Text + "  ·  " : "") + (super ? "SUPER WHEELSPIN" : "WHEELSPIN"), Shard.Purple, 5500);
+            Shard.Big("LEVEL " + level, r != null ? r.Text : "", Shard.Purple, 5500);
             if (r != null)
             {
                 if (r.Cash > 0) money.Earn(r.Cash, 0, "level", "Level " + level + " reward", "lvl:" + level);
@@ -110,9 +107,9 @@ namespace MidnightClub.Career
             int yesterday = int.Parse(DateTime.Now.AddDays(-1).ToString("yyyyMMdd"));
             d.LoginStreak = d.LastLoginDay == yesterday ? Math.Min(d.LoginStreak + 1, 99) : 1;
             d.LastLoginDay = today; saves.IsDirty = true;
-            int k = Math.Min(7, d.LoginStreak); long cash = 2000L * k;
+            int k = Math.Min(7, d.LoginStreak); long cash = 1000L * k;
             money.Earn(cash, 25L * k, "login", "Daily streak day " + d.LoginStreak, "login:" + today);
-            Award(150 * k, "Daily streak");
+            Award(100 * k, "Daily streak");
             UI.Shard.Mid("DAILY STREAK  ·  DAY " + d.LoginStreak, "+$" + cash.ToString("N0") + (k < 7 ? "  ·  come back tomorrow for more" : "  ·  max bonus"), UI.Shard.Gold, 4500);
         }
 
@@ -191,7 +188,7 @@ namespace MidnightClub.Career
             int tier = CareerManager.Instance != null ? CareerManager.Instance.Tier : 1;
             foreach (var k in picks)
             {
-                var c = new Daily { Id = day + ":" + k, Kind = k, Cash = 2000 + tier * 1500, Xp = 600 + tier * 200 };
+                var c = new Daily { Id = day + ":" + k, Kind = k, Cash = 1200 + tier * 700, Xp = 400 + tier * 150 };
                 switch (k)
                 {
                     case "win": c.Target = 1; c.Text = "Win a race with opponents"; break;
@@ -257,7 +254,7 @@ namespace MidnightClub.Career
             var r = new Random(w * 104729 + 3); var picks = WeekKinds.OrderBy(k => r.Next()).Take(5).ToList();
             foreach (var k in picks)
             {
-                var c = new Daily { Id = "w" + w + ":" + k, Kind = k, Cash = 6000, Xp = 1500 };
+                var c = new Daily { Id = "w" + w + ":" + k, Kind = k, Cash = 4000, Xp = 1000 };
                 switch (k)
                 {
                     case "win": c.Target = 5; c.Text = "Win 5 races with opponents"; break;
@@ -367,7 +364,7 @@ namespace MidnightClub.Career
                 if (Game.GameTime > nextSlow) { nextSlow = Game.GameTime + 500; Bump("speed", (long)(car.Speed * 3.6f), true); }
             }
             else hasLast = false;
-            if (styleBank >= 1000) { Award(styleBank / 20, "Style"); styleBank = 0; }
+            if (styleBank >= 2500) { Award(styleBank / 50, "Style"); styleBank = 0; }
             if (Game.GameTime % 30000 < 20) DeliverPending();
         }
         private float kmAcc;

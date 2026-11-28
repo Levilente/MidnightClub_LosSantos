@@ -184,7 +184,7 @@ namespace MidnightClub.Physics
             float klat = 180000f * (w / 0.225f) * (float)Math.Pow(0.12f / sw, 0.8) * (float)Math.Pow(press / 2.4f, 0.5);
             if (kind == "truck") klat *= 2f;
             float relax = Math.Max(0.18f, Math.Min(0.9f, csc * fzNom / klat));
-            return new Result { By = B, Cy = c.C, Ey = E, MuY = c.Mu, MuX = c.Mu * 1.04f, Kt = kt, Klat = klat, Relax = relax, PeakDeg = peak, Radius = t.radiusM > 0.15f ? t.radiusM : 0.33f, Csc = csc, Compound = c.Key };
+            return new Result { By = B, Cy = c.C, Ey = E, MuY = c.Mu * (c.Key == "drift" || c.Key == "drag" ? 1f : Tyres.GripBuff), MuX = c.Mu * 1.04f * (c.Key == "drift" || c.Key == "drag" ? 1f : Tyres.GripBuff), Kt = kt, Klat = klat, Relax = relax, PeakDeg = peak, Radius = t.radiusM > 0.15f ? t.radiusM : 0.33f, Csc = csc, Compound = c.Key };
         }
     }
 }

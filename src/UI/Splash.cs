@@ -29,7 +29,7 @@ namespace MidnightClub.UI
             "Five disciplines level up separately. Higher levels open harder, better-paying events of that kind.",
             "Off-road events need ground clearance: trail races, rally stages with pace notes, cross country and hill climbs.",
             "Gymkhana: donuts around the glowing pillars score big. Close calls at speed add more.",
-            "Every level-up earns a Wheelspin. Every fifth level, a Super Wheelspin.",
+            "Driver levels come slowly: every level pays a little cash, and every tenth level a car.",
             "Purple blips are street racers. Get right behind one and flash your lights (Y / Triangle, keyboard H) for an outrun battle. Races and car meets start the same way.",
             "Tune every car in Midnight Hub > Garage > Tuning setup: springs, ride height, grip and brake balance, gearing.",
             "40 Midnight Tokens are hidden on the roads. Find them all for a one-off car.",

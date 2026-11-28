@@ -432,6 +432,10 @@ namespace MidnightClub.Physics
                 p[46] = L.TyreR.By; p[47] = L.TyreR.Ey; p[48] = L.TyreR.Kt; p[49] = L.TyreR.Relax; p[68] = L.TyreR.MuY / Math.Max(0.1f, L.TyreF.MuY);
                 if (sh != null && sh.tyres != null) { p[199] = sh.tyres.unsprungFrontKg; p[69] = sh.tyres.unsprungRearKg; }
             }
+            {   // sliding grip floor: road tyres let go progressively, drift tyres keep their easy, steady slide
+                bool driftT = t.Id == Tyres.Drift || (L.TyreR != null && L.TyreR.Compound == "drift");
+                p[247] = driftT ? 0.82f : 0.88f;
+            }
             // ---- own gearbox (real type, shift time), brake heat, steering geometry, crash damage
             string bx = sh != null && sh.drivetrain != null && sh.drivetrain.gearbox != null ? sh.drivetrain.gearbox.type ?? "" : s.Year < 1985 ? "automatic" : "automatic";
             int bt = bx == "manual" ? 1 : bx == "automatic" ? 2 : bx == "dual-clutch" ? 3 : bx == "sequential" ? 4 : bx == "automated manual" ? 5 : bx == "CVT" ? 6 : bx == "single-speed" ? 7 : 2;

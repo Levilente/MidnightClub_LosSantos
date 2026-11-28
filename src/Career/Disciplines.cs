@@ -45,7 +45,7 @@ namespace MidnightClub.Career
             int after = Level(d);
             for (int l = before + 1; l <= after; l++)
             {
-                long cash = 2500L * l;
+                long cash = 1500L * l;
                 money.Earn(cash, 100L * l, "discipline", Name(d) + " level " + l, "disc:" + d + ":" + l);
                 string car = l == 5 ? Cars[(int)d][0] : l == 10 ? Cars[(int)d][1] : null;
                 Shard.Big(Name(d).ToUpperInvariant() + " LEVEL " + l, "+$" + cash.ToString("N0") + (car != null ? "  ·  reward car on its way" : "") + "  ·  new " + Name(d).ToLowerInvariant() + " events unlocked", Shard.Purple, 5000);

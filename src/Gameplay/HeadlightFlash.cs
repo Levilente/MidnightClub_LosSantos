@@ -8,7 +8,7 @@ namespace MidnightClub.Gameplay
     /// outrun battles and car meets start with it. Getting out of the car is a long hold of the same button.</summary>
     public static class HeadlightFlash
     {
-        private static int flashAt = -100000, holdStart = -1, consumedAt = -1; private static bool keyWas, exiting;
+        private static int flashAt = -100000, consumedAt = -1; private static bool keyWas;
         /// <summary>Control shown in the prompts (pad: Y / Triangle, keyboard: H).</summary>
         public const Control Prompt = Control.VehicleExit;
         /// <summary>True on the frame the player flashed (once per flash, for whoever asks first in that frame).</summary>
@@ -19,20 +19,13 @@ namespace MidnightClub.Gameplay
         public static void Tick()
         {
             var ped = Game.Player.Character; var car = ped.CurrentVehicle;
-            if (car == null || !car.Exists() || car.Driver != ped) { holdStart = -1; return; }
+            if (car == null || !car.Exists() || car.Driver != ped) { keyWas = false; return; }
             int now = Game.GameTime;
             bool pad = Game.LastInputMethod == InputMethod.GamePad;
-            Game.DisableControlThisFrame(Control.VehicleExit);                      // a tap flashes, a hold gets out
+            Game.DisableControlThisFrame(Control.VehicleExit);                      // Y / Triangle is the flash button (getting out is off in Midnight Club anyway)
+            if (!pad) Game.DisableControlThisFrame(Control.VehicleHeadlight);       // keyboard H flashes instead of switching the lights
             bool held = pad ? Function.Call<bool>(Hash.IS_DISABLED_CONTROL_PRESSED, 0, (int)Control.VehicleExit) : Game.IsKeyPressed(System.Windows.Forms.Keys.H);
-            bool fKey = !pad && Game.IsKeyPressed(System.Windows.Forms.Keys.F);
-            if (fKey) { if (!exiting) { exiting = true; ped.Task.LeaveVehicle(); } }   // keyboard: F still gets out
-            else exiting = false;
-            if (held) { if (holdStart < 0) holdStart = now; else if (pad && now - holdStart > 900 && holdStart > 0) { holdStart = 0; ped.Task.LeaveVehicle(); } }
-            else
-            {
-                if (holdStart > 0 && now - holdStart < 450) Fire(car, now);
-                holdStart = -1;
-            }
+            if (held && !keyWas) Fire(car, now);
             keyWas = held;
             // the flash itself: high beams on / off three times in ~0.6 s
             int t = now - flashAt;

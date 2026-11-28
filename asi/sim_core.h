@@ -130,7 +130,7 @@ static void vtyre(const Veh *v, int rear, float kappa, float ta, float fz, float
     if (rho < 1e-5f || fz <= 0) { *fx = 0; *fy = 0; return; }
     float mx = vmu(v, v->p.muX, fz) * muS, my = vmu(v, v->p.muY, fz) * muS;
     float sx = mf(rho * v->kPeak, v->p.Bx, v->p.Cx, v->p.Ex), sy = mf(atanf(rho * apt), B, v->p.Cy, E);
-    if (rho > 1.0f) { if (sx < 0.78f) sx = 0.78f; if (sy < 0.82f) sy = 0.82f; }   /* sliding rubber keeps ~80 % of the peak */
+    if (rho > 1.0f) { float fl = v->p.pad247[0] > 0.5f && v->p.pad247[0] < 1.0f ? v->p.pad247[0] : 0.82f; if (sx < fl - 0.04f) sx = fl - 0.04f; if (sy < fl) sy = fl; }   /* sliding rubber keeps most of its peak (road tyres ~88 %, drift tyres ~82 %): progressive breakaway, no snap */
     *fx = mx * fz * sx * kn / rho;
     *fy = my * fz * sy * an / rho;
 }

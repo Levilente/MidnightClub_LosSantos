@@ -37,10 +37,9 @@ namespace MidnightClub.Gameplay
             foreach (int m in Milestones)
                 if (u >= m && !Got("m" + m))
                 {
-                    Mark("m" + m); long cash = m * 1500L;
+                    Mark("m" + m); long cash = m * 800L;
                     money.Earn(cash, m * 20, "collection", "Collection: " + m + " cars", "col:m" + m);
-                    if (m >= 35) d.SuperWheelspins++; else d.Wheelspins++;
-                    Shard.Mid("COLLECTION  ·  " + m + " CARS", "+$" + cash.ToString("N0") + "  ·  " + (m >= 35 ? "SUPER WHEELSPIN" : "WHEELSPIN"), Shard.Gold, 4000);
+                    Shard.Mid("COLLECTION  ·  " + m + " CARS", "+$" + cash.ToString("N0"), Shard.Gold, 4000);
                 }
             foreach (var g in d.Vehicles.Select(v => Info(v)).Where(i => i != null && !string.IsNullOrEmpty(i.Make)).GroupBy(i => i.Make))
                 if (g.Select(i => i.Id).Distinct().Count() >= 3 && !Got("make:" + g.Key))
@@ -50,7 +49,7 @@ namespace MidnightClub.Gameplay
                     Toast.Post("~y~Brand loyalty~s~: three " + g.Key + " cars in your collection. +$5,000");
                 }
             var classes = d.Vehicles.Select(v => PerformanceIndex.ClassOf(PerformanceIndex.Of(v))).Distinct().Count();
-            if (classes >= 6 && !Got("allclasses")) { Mark("allclasses"); money.Earn(50000, 500, "collection", "Every class D to X", "col:classes"); Shard.Big("FULL HOUSE", "A car in every class from D to X.  +$50,000", Shard.Gold, 5000); }
+            if (classes >= 6 && !Got("allclasses")) { Mark("allclasses"); money.Earn(25000, 500, "collection", "Every class D to X", "col:classes"); Shard.Big("FULL HOUSE", "A car in every class from D to X.  +$25,000", Shard.Gold, 5000); }
         }
 
         public Menu Menu()

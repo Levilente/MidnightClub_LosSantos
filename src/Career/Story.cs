@@ -92,8 +92,7 @@ namespace MidnightClub.Career
             money.Earn(c.Cash, c.Rep, "story", "Chapter complete: " + c.Title, "story:" + c.Title);
             if (c.Car != null && Progression.Instance != null) Progression.Instance.GiveCar(c.Car, c.Title);
             if (Progression.Instance != null) Progression.Instance.Award(2500 + 1000 * saves.Data.StoryChapter, "Chapter complete");
-            saves.Data.SuperWheelspins++;
-            Shard.Big("CHAPTER COMPLETE  ·  " + c.Title.ToUpperInvariant(), c.Outro + "  +$" + c.Cash.ToString("N0") + "  ·  SUPER WHEELSPIN", Shard.Gold, 7000);
+            Shard.Big("CHAPTER COMPLETE  ·  " + c.Title.ToUpperInvariant(), c.Outro + "  +$" + c.Cash.ToString("N0"), Shard.Gold, 7000);
             if (Phone.PhoneManager.Instance != null) Phone.PhoneManager.Instance.News(c.Title + ": the new name on the streets", c.Outro);
             introAt = Game.GameTime + 9000;
             Check();
@@ -126,7 +125,7 @@ namespace MidnightClub.Career
         {
             var c = Chapters[i]; var m = new Menu(c.Title, "Chapter " + (i + 1));
             foreach (var g in c.Goals) { var gg = g; m.Add(new MenuItem(gg.Text) { Value = () => Done(gg) ? "DONE" : (gg.Target > 1 ? Math.Min(Count(gg.Key), gg.Target).ToString("N0") + " / " + gg.Target.ToString("N0") : "-"), Description = () => c.Intro }); }
-            m.Add(new MenuItem("Reward") { Enabled = false, Value = () => "$" + c.Cash.ToString("N0") + " + Super Wheelspin" + (c.Car != null ? " + car" : "") });
+            m.Add(new MenuItem("Reward") { Enabled = false, Value = () => "$" + c.Cash.ToString("N0") + (c.Car != null ? " + car" : "") });
             return m;
         }
     }

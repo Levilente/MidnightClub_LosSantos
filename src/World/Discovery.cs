@@ -65,7 +65,7 @@ namespace MidnightClub.Explore
             if (announce && p != null)
             {
                 Shard.Mid("DISCOVERED", p.Kind.ToUpperInvariant() + "  ·  " + p.Name, Shard.Purple, 3500);
-                if (Career.Progression.Instance != null) { Career.Progression.Instance.Award(p.Kind == "Race" ? 150 : 350, "Discovered " + p.Name); Career.Progression.Instance.Bump("discover", 1); }
+                if (Career.Progression.Instance != null) { Career.Progression.Instance.Award(p.Kind == "Race" ? 60 : 150, "Discovered " + p.Name); Career.Progression.Instance.Bump("discover", 1); }
             }
             EventBus.Publish(new DiscoveredEvent(id, p != null ? p.Kind : ""));
             if (id.StartsWith("zone:")) PlaceZoneBlips();

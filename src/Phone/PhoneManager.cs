@@ -253,7 +253,7 @@ G(num("Cockpit camera height", "CockpitCamHeight", () => cfg.CockpitCamHeight, v
             tRaces.Tiles.Add(T("Rivals", "swords", "The city's named racers. Beat one three times and their car is yours.", () => this.rivalsMenu(), () => saves.Data.Rivals.Count(r => r.Defeated) + " / " + RivalManager.Profiles.Count + " beaten"));
             tRaces.Tiles.Add(T("Daily challenges", "list-checks", "Three quick goals that reset every in-game day.", () => Progression.Instance != null ? Progression.Instance.DailyMenu() : null,
                 () => Progression.Instance == null ? "" : Progression.Instance.Today.Count(c => Progression.Instance.Done(c)) + " / " + Progression.Instance.Today.Count + " done"));
-            tRaces.Tiles.Add(T("Weekly playlist", "list-music", "Five goals for the week. Finish them all for a super wheelspin.", () => Progression.Instance != null ? Progression.Instance.WeeklyMenu() : null,
+            tRaces.Tiles.Add(T("Weekly playlist", "list-music", "Five goals for the week. Finish them all for a reward car.", () => Progression.Instance != null ? Progression.Instance.WeeklyMenu() : null,
                 () => Progression.Instance == null ? "" : Progression.Instance.WeekDone + " / 5"));
             tRaces.Tiles.Add(T("Rankings", "chart-no-axes-column", "The underground leaderboard, ranked by REP.", Rankings, () => "#" + MyRank()));
             tRaces.Tiles.Add(T("Route creator", "route", "Drive a route, drop checkpoints and race it against the clock or AI.", () => RouteCreator.Instance != null ? RouteCreator.Instance.MyRoutes() : null, () => "Build your own"));
@@ -277,16 +277,13 @@ G(num("Cockpit camera height", "CockpitCamHeight", () => cfg.CockpitCamHeight, v
             garage.Tiles.Add(T("Reset to road", "route", "Stuck? Puts your car back on the nearest street, facing the traffic's way.", () => { Leave(); ResetToRoad(); return null; }, () => ""));
             apps.Add(garage);
             // ---------------- CAREER
-            var career = new App { Name = "Career", Icon = "trophy", Accent = Th.Amber, Badge = () => { int n = saves.Data.Wheelspins + saves.Data.SuperWheelspins; return n > 0 ? n.ToString() : null; } };
+            var career = new App { Name = "Career", Icon = "trophy", Accent = Th.Amber, Badge = () => null };
             career.Tiles.Add(new Tile { Title = "Story", Icon = "book-marked", W = 2, H = 2, Open = () => Career.Story.Instance != null ? Career.Story.Instance.Menu() : null,
                 Desc = "From nobody to the Midnight Club. Each chapter unlocks a new series, new cars and new rivals.",
                 Head = () => Career.Story.Instance != null && Career.Story.Instance.Current != null ? "CHAPTER " + (saves.Data.StoryChapter + 1) + "  " + Career.Story.Instance.Current.Title.ToUpperInvariant() : "STORY COMPLETE",
                 Meta = () => Career.Story.Instance != null && Career.Story.Instance.NextGoalText != null ? Career.Story.Instance.NextGoalText : "" });
             career.Tiles.Add(T("Disciplines", "layers", "Street, drift, off-road, drag and bikes each level up separately.", () => Career.Disciplines.Instance != null ? Career.Disciplines.Instance.Menu() : null,
                 () => "Street " + Career.Disciplines.Level(Racing.Discipline.Street) + "  ·  Off-road " + Career.Disciplines.Level(Racing.Discipline.Offroad)));
-            career.Tiles.Add(T("Wheelspins", "disc-3", "Spin for cars, cash and clothes. Earned on every level up.", () => Gameplay.Wheelspin.Menu(saves, Economy.TransactionManager.Instance, Vehicles.VehicleRegistry.Instance, stack, Leave),
-                () => (saves.Data.Wheelspins + saves.Data.SuperWheelspins) > 0 ? (saves.Data.Wheelspins + saves.Data.SuperWheelspins) + " to spin" : "None"));
-            career.Tiles[career.Tiles.Count - 1].Badge = career.Badge;
             career.Tiles.Add(T("Progress", "trending-up", "Driver level, XP and what the next levels unlock.", () => Progression.Instance != null ? Progression.Instance.ProgressMenu() : null, () => Progression.Instance != null ? "Level " + Progression.Instance.Level : ""));
             career.Tiles.Add(T("Goals", "target", "Career milestones with big one-off rewards.", () => MilestonesMenu != null ? MilestonesMenu() : null, () => saves.Data.MilestonesDone.Count + " / 13"));
             career.Tiles.Add(T("Special ability", "zap", "Zone, Agro or Roar. Fill the meter with style, fire it with Caps Lock.", () => AbilityMenu != null ? AbilityMenu() : null,

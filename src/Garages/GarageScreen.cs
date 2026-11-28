@@ -154,7 +154,7 @@ namespace MidnightClub.Garages
                 index = Math.Min(index, cars.Count - 1); Target(false);
             }) { Description = () => "The car is delivered to the first owned garage with room." });
             var info0 = mgr.Info(r);
-            Func<long> sellPrice = () => PricingEngine.Round(PricingEngine.EstimatedValue(info0, r.Stats.DistanceKm, r.EngineHealth, r.BodyHealth) * 0.7);
+            Func<long> sellPrice = () => PricingEngine.Round(PricingEngine.EstimatedValue(info0, r.Stats.DistanceKm, r.EngineHealth, r.BodyHealth) * 0.5);
             m.Add(new MenuItem("Sell", () =>
             {
                 var c = new Menu("Sell " + mgr.Title(r) + "?", "Buyer offers $" + sellPrice().ToString("N0"));
