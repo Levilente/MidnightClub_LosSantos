@@ -87,6 +87,30 @@ namespace MidnightClub.Racing
         }
 
         public static Vector3 Pos(int i) { return new Vector3(xs[i], ys[i], zs[i]); }
+        /// <summary>Every road link with at least one end within r of c (each once): a, b node indices and the lane count.</summary>
+        public static void Links(Vector3 c, float r, Action<int, int, int> f)
+        {
+            if (!loaded) return;
+            int cx0 = (int)Math.Floor((c.X - r) / Cell), cx1 = (int)Math.Floor((c.X + r) / Cell), cy0 = (int)Math.Floor((c.Y - r) / Cell), cy1 = (int)Math.Floor((c.Y + r) / Cell);
+            float r2 = r * r;
+            for (int gx = cx0; gx <= cx1; gx++)
+                for (int gy = cy0; gy <= cy1; gy++)
+                {
+                    List<int> l; if (!grid.TryGetValue(Key(gx, gy), out l)) continue;
+                    foreach (int a in l)
+                    {
+                        float dxa = xs[a] - c.X, dya = ys[a] - c.Y; bool ina = dxa * dxa + dya * dya <= r2;
+                        if (!ina) continue;
+                        for (int k = off[a]; k < off[a + 1]; k++)
+                        {
+                            int b = adj[k];
+                            float dxb = xs[b] - c.X, dyb = ys[b] - c.Y; bool inb = dxb * dxb + dyb * dyb <= r2;
+                            if (inb && b < a) continue;                  // drawn from b
+                            f(a, b, (lanes[k] & 15) + (lanes[k] >> 4));
+                        }
+                    }
+                }
+        }
         public static NodeFlags Flags(int i) { return (NodeFlags)fl[i]; }
 
         /// <summary>Nearest drivable node (prefers GPS roads; ignores nodes far above/below, e.g. under bridges).</summary>

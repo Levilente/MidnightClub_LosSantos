@@ -326,6 +326,7 @@ namespace MidnightClub.Cameras
         private void Mounted(Vehicle car, Ped ped, CameraProfile p, CamOutput o, float dt)
         {
             var local = mode == CameraMode.Bumper ? bumperLocal : mode == CameraMode.Hood ? hoodLocal : mode == CameraMode.Roof ? roofLocal : cockpitLocal;
+            if (mode == CameraMode.Cockpit) local += new Vector3(0f, 0f, cfg.CockpitCamHeight);   // adjustable eye height
             bool behind = Game.IsControlPressed(Control.VehicleLookBehind);
             float maxLook = mode == CameraMode.Cockpit ? 110f : 70f;
             float ry = behind || Math.Abs(lookYaw) > 150f ? 180f : Clamp(lookYaw, -maxLook, maxLook);
@@ -369,7 +370,7 @@ namespace MidnightClub.Cameras
             roofLocal = new Vector3(0f, -0.25f, max.Z + 0.30f);
             var head = Function.Call<Vector3>(Hash.GET_PED_BONE_COORDS, ped, 31086, 0f, 0f, 0f);   // SKEL_Head
             var h = car.GetPositionOffset(head);
-            cockpitLocal = (h.Length() > 0.1f && h.Length() < 4f) ? new Vector3(h.X, h.Y + 0.14f, h.Z + cfg.CockpitCamHeight) : new Vector3(-0.35f, 0f, max.Z * 0.5f);
+            cockpitLocal = (h.Length() > 0.1f && h.Length() < 4f) ? new Vector3(h.X, h.Y + 0.14f, h.Z) : new Vector3(-0.35f, 0f, max.Z * 0.5f);
             headN = 0; headSum = Vector3.Zero; seatedAt = 0; headBad = 0;
         }
         /// <summary>The driver's eye point, measured only once the driver really sits (not while climbing in, when the head
@@ -391,7 +392,7 @@ namespace MidnightClub.Cameras
             }
             headSum += h; headN++;
             var a = headSum / headN;
-            cockpitLocal = new Vector3(a.X, a.Y + 0.14f, a.Z + cfg.CockpitCamHeight);
+            cockpitLocal = new Vector3(a.X, a.Y + 0.14f, a.Z);
         }
         private Vector3 headSum; private int headN, seatedAt, headBad;
 

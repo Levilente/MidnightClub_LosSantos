@@ -104,7 +104,7 @@ namespace MidnightClub
                 var abilities = new Gameplay.Abilities(saves, vehicles);
                 var objectives = new Gameplay.Objectives(saves, money) { stackOpen = () => stack.IsOpen || phone.IsOpen };
                 phone.MilestonesMenu = objectives.MilestonesMenu; phone.AbilityMenu = abilities.AbilityMenu;
-                EventBus.Subscribe<ModeChangedEvent>(e => { menu.Close(); if (e.To == GameMode.MIDNIGHT_CLUB && cfg.ShowWelcome) welcomePending = Game.GameTime + 30; });
+                EventBus.Subscribe<ModeChangedEvent>(e => { menu.Close(); if (e.To != GameMode.MIDNIGHT_CLUB) UI.Minimap.Restore(); if (e.To == GameMode.MIDNIGHT_CLUB && cfg.ShowWelcome) welcomePending = Game.GameTime + 30; });
                 welcomeCalendar = calendar;
                 hud = new MainHUD(cfg.HudX, cfg.HudY);
                 // Launcher: "Play Midnight Club" writes autostart.flag -> boot straight into Midnight Club

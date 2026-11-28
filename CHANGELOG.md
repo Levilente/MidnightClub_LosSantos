@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.70.0
+- Midnight Club radar: our own round radar drawn from the road graph replaces the game's. It turns with our camera (snap look included), rides its own G-force spring, zooms out with speed, shows the mod's blips (clamped to the rim when far), the waypoint and the GPS route (A* on the road graph, in purple), north marker and the road name above it. Display > Midnight Club radar switches back to the game's radar, which then also turns with our camera.
+- Cockpit camera eye height adjustable (Camera > Cockpit camera height), default 8 cm higher than before.
+
+
 ## 0.69.1
 - Photo mode: saves every shot as a PNG to Documents\Midnight Club Los Santos\Photos (shown on screen); the whole world stops (time, clock, nearby cars and people frozen); Forza-style drone camera (left stick / WASD fly, right stick / mouse look, LT RT / Q E down and up, Shift / L3 fast, D-pad / arrows FOV, on a 60 m leash); Y / Space opens the settings (drone controls off while it is open), A / Enter shoots, B / Esc exits.
 

@@ -107,6 +107,21 @@ namespace MidnightClub.UI
             catch (Exception ex) { Log.Error("Texture " + name, ex); available.Remove(name); return false; }
         }
 
+        /// <summary>A texture centred at (cx, cy) in real screen fractions, w x h in 720p pixels, rotated clockwise (deg).</summary>
+        public static bool DrawRotPhys(string name, float cx, float cy, float wPx, float hPx, float rotDeg, Color c)
+        {
+            if (!Has(name) || c.A == 0) return false;
+            try
+            {
+                var sp = Take(name, true);
+                float sw = 720f * Screen.AspectRatio;
+                sp.Size = new SizeF(wPx, hPx); sp.Position = new PointF(cx * sw, cy * 720f); sp.Color = c; sp.Rotation = rotDeg;
+                sp.ScaledDraw();
+                return true;
+            }
+            catch (Exception ex) { Log.Error("Texture " + name, ex); available.Remove(name); return false; }
+        }
+
         /// <summary>Draws a square texture centred at (cx, cy) in normalised screen space; size = height fraction.</summary>
         public static bool Draw(string name, float cx, float cy, float size, Color c)
         {

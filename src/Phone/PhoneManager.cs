@@ -182,7 +182,8 @@ namespace MidnightClub.Phone
             G(num("Camera motion (G)", "GForceIntensity", () => cfg.CameraGForce, v => cfg.CameraGForce = v, 0f, 2f, 0.1f, "Camera"), "Camera", "move");
             G(num("Speed FOV", "DynamicFovIntensity", () => cfg.CameraFovScale, v => cfg.CameraFovScale = v, 0f, 2f, 0.1f, "Camera"), "Camera", "aperture");
             G(num("Camera shake", "ShakeIntensity", () => cfg.CameraShake, v => cfg.CameraShake = v, 0f, 2f, 0.1f, "Camera"), "Camera", "sparkles");
-            G(num("Cornering swing", "Swing", () => cfg.CameraSwing, v => cfg.CameraSwing = v, 0f, 4f, 0.1f, "Camera"), "Camera", "move").Description = () => "How far the chase cameras swing to the inside of a corner, so the G-force pulls the car out towards the edge of the picture. 0 = off.";
+G(num("Cockpit camera height", "CockpitCamHeight", () => cfg.CockpitCamHeight, v => cfg.CockpitCamHeight = v, -0.2f, 0.3f, 0.01f, "Camera"), "Camera", "eye").Description = () => "Eye height of the cockpit camera above the driver's head bone (m).";
+                        G(num("Cornering swing", "Swing", () => cfg.CameraSwing, v => cfg.CameraSwing = v, 0f, 4f, 0.1f, "Camera"), "Camera", "move").Description = () => "How far the chase cameras swing to the inside of a corner, so the G-force pulls the car out towards the edge of the picture. 0 = off.";
             G(num("Drift swing (action cam)", "DriftSwing", () => cfg.CameraDriftSwing, v => cfg.CameraDriftSwing = v, 0f, 3f, 0.1f, "Camera"), "Camera", "move").Description = () => "Action cam in a drift: how far it lets the car out to the side and moves up beside the rear bumper. 0 = off.";
             for (int fi = 0; fi < Config.CamFovKeys.Length; fi++)
             {
@@ -219,6 +220,7 @@ namespace MidnightClub.Phone
             G(flag("HUD", "Show", () => cfg.ShowHud, v => cfg.ShowHud = v, "HUD"), "Display", "monitor");
             G(new MenuItem("Text calibration", () => TextCalib.On = !TextCalib.On) { Value = () => TextCalib.On ? "On" : "Off", OnAdjust = d => TextCalib.On = !TextCalib.On, Description = () => "Shows a test card for text alignment. Take a screenshot of it and send it to fix text centring exactly." }, "Display", "eye");
             G(flag("Speed effects", "SpeedEffects", () => cfg.SpeedEffects, v => cfg.SpeedEffects = v, "HUD"), "Display", "flame");
+            G(flag("Midnight Club radar", "OwnRadar", () => cfg.OwnRadar, v => { cfg.OwnRadar = v; if (!v) UI.Minimap.Restore(); }, "HUD"), "Display", "map").Description = () => "On: our round radar - turns with the camera (snap look too), rides the G-forces, zooms out with speed, GPS route in purple. Off: the game's radar (turned with the camera).";
             G(num("HUD G-force", "GForce", () => cfg.HudGForce, v => cfg.HudGForce = v, 0f, 3f, 0.1f, "HUD"), "Display", "move").Description = () => "Every HUD element is thrown around its own place by the car's acceleration, braking and cornering, each on its own spring. 0 = still.";
             G(flag("Welcome screen", "WelcomeScreen", () => cfg.ShowWelcome, v => cfg.ShowWelcome = v, "HUD"), "Display", "sparkles");
             G(num("Traffic density", "TrafficDensity", () => cfg.TrafficDensity, v => cfg.TrafficDensity = v, 0f, 2f, 0.1f, "World"), "World", "car-front");

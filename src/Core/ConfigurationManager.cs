@@ -65,7 +65,8 @@ namespace MidnightClub.Core
         public float PoliceSpeedKmh = 115f, PoliceDifficulty = 1f;
         public long TierRep2 = 1000, TierRep3 = 3500, TierRep4 = 9000, TierRep5 = 20000;
         public float CamberSign = 1f;
-        public float HudGForce = 1.0f, CameraGForce = 1.0f, CameraFovScale = 1.0f, CameraShake = 1.0f, CockpitCamHeight = -0.03f, HoodCamHeight = 0f, CameraSwing = 1.0f, CameraDriftSwing = 1.0f;
+        public bool OwnRadar = true;
+        public float HudGForce = 1.0f, CameraGForce = 1.0f, CameraFovScale = 1.0f, CameraShake = 1.0f, CockpitCamHeight = 0.05f, HoodCamHeight = 0f, CameraSwing = 1.0f, CameraDriftSwing = 1.0f;
         public static readonly string[] CamFovKeys = { "FovBumper", "FovHood", "FovRoof", "FovCockpit", "FovChaseNear", "FovChaseFar", "FovAction" };
         public static readonly string[] CamFovNames = { "Bumper", "Hood", "Roof", "Cockpit", "Close chase", "Far chase", "Action" };
         public float[] CamFov = { 58f, 60f, 58f, 75f, 55f, 60f, 55f };
@@ -148,10 +149,10 @@ namespace MidnightClub.Core
             c.TierRep2 = Get(s, "Career", "Tier2Rep", c.TierRep2); c.TierRep3 = Get(s, "Career", "Tier3Rep", c.TierRep3);
             c.TierRep4 = Get(s, "Career", "Tier4Rep", c.TierRep4); c.TierRep5 = Get(s, "Career", "Tier5Rep", c.TierRep5);
             c.CamberSign = Get(s, "Fitment", "CamberSign", c.CamberSign);
-            c.CameraGForce = Get(s, "Camera", "GForceIntensity", c.CameraGForce); c.HudGForce = Get(s, "HUD", "GForce", c.HudGForce);
+            c.CameraGForce = Get(s, "Camera", "GForceIntensity", c.CameraGForce); c.HudGForce = Get(s, "HUD", "GForce", c.HudGForce); c.OwnRadar = Get(s, "HUD", "OwnRadar", c.OwnRadar);
             c.CameraFovScale = Get(s, "Camera", "DynamicFovIntensity", c.CameraFovScale);
             c.CameraShake = Get(s, "Camera", "ShakeIntensity", c.CameraShake);
-            c.CockpitCamHeight = Get(s, "Camera", "CockpitHeight", c.CockpitCamHeight);
+            c.CockpitCamHeight = Get(s, "Camera", "CockpitCamHeight", c.CockpitCamHeight);   // (new key: the old default sat 8 cm lower)
             c.HoodCamHeight = Get(s, "Camera", "HoodHeight", c.HoodCamHeight);
             c.CameraSwing = Get(s, "Camera", "Swing", c.CameraSwing); c.CameraDriftSwing = Get(s, "Camera", "DriftSwing", c.CameraDriftSwing);
             for (int i = 0; i < c.CamFov.Length; i++) c.CamFov[i] = Get(s, "Camera", CamFovKeys[i], c.CamFov[i]);
