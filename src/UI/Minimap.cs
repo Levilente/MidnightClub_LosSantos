@@ -79,7 +79,7 @@ namespace MidnightClub.UI
                 else Function.Call(Hash.DISPLAY_RADAR, false);
                 float x, y, w, h; Rect(out x, out y, out w, out h);
                 var ped = Game.Player.Character;
-                if (own) DrawRadar(x + w / 2f + HudG.X(2), y + h / 2f + HudG.Y(2), h * 0.56f, camRot.Z, ped);
+                if (own) DrawRadar(x + w / 2f + HudG.X(2), y + h / 2f + HudG.Y(2), h * 0.56f * HudG.Zoom, camRot.Z, ped);
                 // road name + heading
                 if (Game.GameTime - streetAt > 500)
                 {
@@ -130,12 +130,12 @@ namespace MidnightClub.UI
             };
             Action<PointF, PointF, float, Color> seg = (a, b, wpx, col) =>
             {
-                // clip to the disc
                 float R = rPx * 0.97f;
                 if (!ClipCircle(ref a, ref b, R)) return;
                 float dx = b.X - a.X, dy = b.Y - a.Y, len = (float)Math.Sqrt(dx * dx + dy * dy); if (len < 0.3f) return;
                 float mxp = (a.X + b.X) / 2f, myp = (a.Y + b.Y) / 2f;
-                Textures.DrawRotPhys("px", pcx + mxp / sw, pcy + myp / 720f, len + Math.Min(wpx, 2f), wpx, (float)(Math.Atan2(dy, dx) * 180.0 / Math.PI), col);
+                // soft-edged line texture: anti-aliased road edges; 1.6x taller texture than the road (its edges fade)
+                Textures.DrawRotPhys("mm_line", pcx + mxp / sw, pcy + myp / 720f, len + wpx * 0.35f, wpx * 1.35f, (float)(Math.Atan2(dy, dx) * 180.0 / Math.PI), col);
             };
             // roads: whole streets as continuous polylines, drawn at their real width (so the two carriageways of a
             // freeway read as one road), a dark casing under a light fill, round joints, bridges and tunnels dimmed
@@ -144,25 +144,29 @@ namespace MidnightClub.UI
             {
                 Racing.RoadGraph.PolysNear(me, scale * 1.05f, near, seen);
                 float pxPerM = rPx / scale;
-                for (int pass = 0; pass < 2; pass++)
-                    foreach (var pl in near)
+                foreach (var pl in near)
+                {
+                    float wm = pl.Cls == 2 ? 20f : pl.Cls == 1 ? 12f : pl.Cls == 3 ? 6f : 8.5f;
+                    float wpx = Math.Max(pl.Cls == 2 ? 2.6f : 1.7f, wm * pxPerM);
+                    bool other = Math.Abs(pl.Z - me.Z) > 12f;
+                    Color col = pl.Cls == 2 ? Color.FromArgb(other ? 90 : 255, 232, 226, 214) : pl.Cls == 3 ? Color.FromArgb(other ? 70 : 220, 176, 150, 118)
+                              : pl.Cls == 1 ? Color.FromArgb(other ? 80 : 245, 200, 202, 214) : Color.FromArgb(other ? 70 : 230, 158, 160, 174);
+                    // screen-space decimation: points closer than ~3 px to the last kept one are skipped unless the road turns
+                    PointF prev = map(pl.X[0], pl.Y[0]), last = prev; float lastAng = float.NaN;
+                    for (int i = 1; i < pl.X.Length; i++)
                     {
-                        float wm = pl.Cls == 2 ? 20f : pl.Cls == 1 ? 12f : pl.Cls == 3 ? 6f : 8.5f;
-                        float wpx = Math.Max(pl.Cls == 2 ? 2.6f : 1.6f, wm * pxPerM) + (pass == 0 ? 2.2f : 0f);
-                        bool other = Math.Abs(pl.Z - me.Z) > 12f;
-                        Color col = pass == 0 ? Color.FromArgb(other ? 60 : 200, 6, 6, 10)
-                                  : pl.Cls == 2 ? Color.FromArgb(other ? 90 : 255, 232, 226, 214) : pl.Cls == 3 ? Color.FromArgb(other ? 70 : 220, 176, 150, 118)
-                                  : pl.Cls == 1 ? Color.FromArgb(other ? 80 : 245, 196, 198, 210) : Color.FromArgb(other ? 70 : 225, 150, 152, 166);
-                        PointF prev = map(pl.X[0], pl.Y[0]);
-                        for (int i = 1; i < pl.X.Length; i++)
-                        {
-                            var cur = map(pl.X[i], pl.Y[i]);
-                            seg(prev, cur, wpx, col);
-                            if (i < pl.X.Length - 1 && wpx > 2.5f && cur.X * cur.X + cur.Y * cur.Y < rPx * rPx * 0.92f)
-                                Textures.DrawRotPhys("mm_dot", pcx + cur.X / sw, pcy + cur.Y / 720f, wpx, wpx, 0f, col);   // round joint
-                            prev = cur;
-                        }
+                        var cur = map(pl.X[i], pl.Y[i]);
+                        float dx = cur.X - prev.X, dy = cur.Y - prev.Y, d2 = dx * dx + dy * dy;
+                        bool end = i == pl.X.Length - 1;
+                        if (!end && d2 < 9f) continue;
+                        float ang = (float)Math.Atan2(dy, dx);
+                        if (!end && !float.IsNaN(lastAng) && d2 < 64f && Math.Abs(Delta(ang, lastAng)) < 0.12f) continue;
+                        seg(prev, cur, wpx, col);
+                        if (!end && wpx > 2.4f && !float.IsNaN(lastAng) && Math.Abs(Delta(ang, lastAng)) > 0.35f && prev.X * prev.X + prev.Y * prev.Y < rPx * rPx * 0.9f)
+                            Textures.DrawRotPhys("mm_cap", pcx + prev.X / sw, pcy + prev.Y / 720f, wpx * 1.3f, wpx * 1.3f, 0f, col);   // round joint on a real corner
+                        lastAng = ang; prev = cur;
                     }
+                }
             }
             // GPS route
             UpdateRoute(me);
@@ -195,11 +199,10 @@ namespace MidnightClub.UI
             var n = map(me.X, me.Y + 10000f); float nd = (float)Math.Sqrt(n.X * n.X + n.Y * n.Y);
             if (nd > 1f)
             {
-                n = new PointF(n.X / nd * rPx * 1.04f, n.Y / nd * rPx * 1.04f);
+                n = new PointF(n.X / nd * rPx * 0.98f, n.Y / nd * rPx * 0.98f);
                 float nx = pcx + n.X / sw, ny = pcy + n.Y / 720f;
-                Textures.DrawRotPhys("mm_dot", nx, ny, 17f, 17f, 0f, Color.FromArgb(235, 8, 8, 14));
-                Textures.DrawRotPhys("mm_dot", nx, ny, 14f, 14f, 0f, Th.Accent);
-                Ds.TM("N", Ds.UX(nx), Ds.UY(ny), 0.22f, Color.White, Ds.Display, GTA.UI.Alignment.Center);
+                Textures.DrawRotPhys("mm_cap", nx, ny, 12f, 12f, 0f, Color.FromArgb(245, 0, 0, 0));
+                Ds.TM("N", Ds.UX(nx), Ds.UY(ny), 0.17f, Color.White, Ds.Display, GTA.UI.Alignment.Center);
             }
         }
 
@@ -284,6 +287,7 @@ namespace MidnightClub.UI
             });
         }
 
+        private static float Delta(float a, float b) { float d = a - b; while (d > Math.PI) d -= 2f * (float)Math.PI; while (d < -Math.PI) d += 2f * (float)Math.PI; return d; }
         /// <summary>Clips segment ab (pixels from the centre) to a circle of radius R; false when it lies outside.</summary>
         private static bool ClipCircle(ref PointF a, ref PointF b, float R)
         {

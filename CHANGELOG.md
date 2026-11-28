@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.70.3
+- Radar: roads smoothed (Chaikin curves, 0.6 m simplification), drawn with an anti-aliased soft-edged line texture of their own and round joints only on real corners; far fewer sprites per frame, which also brings back the boost gauge and ability bar fills (the old radar used up the shared texture draws). North badge: small, black with a white N.
+- HUD G-forces in the right directions: turning right throws the elements left; rising off a jump pushes them down, landing / dropping lifts them; accelerating zooms the speedometer and radar in, braking shrinks them.
+- Car name, class and mastery moved off the speedometer to the top of the Midnight Hub (Forza style).
+
+
 ## 0.70.2
 - Radar map redone: whole streets as continuous polylines (junction to junction, simplified), drawn at their real width so the two carriageways of a freeway read as one road, dark casing under a light fill, round joints (no more holes), classes (freeway, main road, street, dirt), bridges / tunnels at another height dimmed; north badge on the rim.
 

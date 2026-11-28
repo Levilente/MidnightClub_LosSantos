@@ -594,6 +594,20 @@ G(num("Cockpit camera height", "CockpitCamHeight", () => cfg.CockpitCamHeight, v
             Ds.TM(cash, tx, rcy - Th.Px(10f), 0.62f, Ds.A(Th.Text, a), Ds.Display);
             Ds.TM(sub, tx, rcy + Th.Px(16f), 0.24f, Ds.A(Th.Sub, a), Ds.Display);
             Ds.TM(Gameplay.Season.Label, x - Ds.Px(Th.Px(16f)), rcy, 0.26f, Ds.A(Th.Amber, a), Ds.Display, GTA.UI.Alignment.Right);
+            // the car you drive (Forza's pause menu): class badge, full name, mastery - centred at the top
+            var rec = Vehicles.VehicleManager.Instance != null ? Vehicles.VehicleManager.Instance.CurrentRecord : null;
+            if (rec != null)
+            {
+                string nm = rec.Title().ToUpperInvariant(), ms = Career.Mastery.Label(rec).ToUpperInvariant();
+                float ch = Th.Px(52f), nw = Ds.Width(nm, 0.4f, Ds.Display), mw = Ds.Width(ms, 0.22f, Ds.Display);
+                float cw = Ds.Px(Th.Px(18f)) + Ds.Px(0.024f * 3.2f) + Ds.Px(Th.Px(12f)) + Math.Max(nw, mw) + Ds.Px(Th.Px(22f));
+                float cx0 = 0.5f - cw / 2f, cy0 = ty - Th.Px(2f);
+                Kit.Glass(cx0, cy0, cw, ch, ch * 1080f / 2f, a);
+                float bw = Vehicles.PerformanceIndex.Badge(Vehicles.PerformanceIndex.Of(rec), cx0 + Ds.Px(Th.Px(18f)), cy0 + ch / 2f - 0.012f, 0.024f, a);
+                float lx = cx0 + Ds.Px(Th.Px(18f)) + bw + Ds.Px(Th.Px(12f));
+                Ds.TM(nm, lx, cy0 + ch / 2f - Th.Px(8f), 0.4f, Ds.A(Th.Text, a), Ds.Display);
+                Ds.TM(ms, lx, cy0 + ch / 2f + Th.Px(14f), 0.22f, Ds.A(Th.Sub, a), Ds.Display);
+            }
             return a;
         }
 

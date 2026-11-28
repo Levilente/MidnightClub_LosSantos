@@ -154,7 +154,7 @@ namespace MidnightClub.UI
             bool ability = Gameplay.Abilities.Instance != null && Gameplay.Abilities.Instance.Selected != null;
             int extraRows = (nos ? 1 : 0) + (ability ? 1 : 0);
             // layout: 1 ref px = 1.12 px at 1080p; the box is anchored bottom-right, rows below the boost row grow downwards
-            su = 1.12f / 1080f;
+            su = 1.12f / 1080f * HudG.Zoom;
             float rowsBottom = turbo ? 148f : 112f;
             if (extraRows > 0) rowsBottom = (turbo ? 168f : 132f) + (extraRows - 1) * 22f;
             sx0 = 0.985f - Ds.Px(RefW * su) + HudG.X(0);
@@ -247,10 +247,8 @@ namespace MidnightClub.UI
             if (nos) Row("NOS", Gameplay.Abilities.NosFill, Gameplay.Abilities.NosActive ? Ds.Cyan : Color.White);
             RowX = 1f; RowY = 1f; RowW = 0f;              // Abilities draws its row through MainHUD.Row()
             // car line above the arc
-            string name = r == null ? "" : r.Title();
+            // (the car's name, class and mastery live at the top of the Midnight Hub now, like Forza's pause menu)
             float right = 0.985f, ny = SY(20f) - 0.026f;
-            float pbw = r != null ? Vehicles.PerformanceIndex.Badge(Vehicles.PerformanceIndex.Of(r), right - Ds.Px(0.24f), ny, 0.02f) + Ds.Px(0.008f) : 0f;
-            Ds.T(Ds.Fit(name.ToUpperInvariant() + (r != null ? "  ·  " + Career.Mastery.Label(r) : ""), 0.24f, Ds.Px(0.24f) - pbw, Ds.Display), right - Ds.Px(0.24f) + pbw, ny + 0.001f, 0.24f, Color.FromArgb(200, 255, 255, 255), Ds.Display);
             if (WorldSim.Weather.Wetness > 0.3f) Ds.T("WET ROADS", right, ny + 0.001f, 0.24f, Ds.A(Ds.Cyan, Math.Min(1f, (WorldSim.Weather.Wetness - 0.3f) * 4f)), Ds.Display, Alignment.Right);
         }
     }

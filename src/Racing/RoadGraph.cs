@@ -127,10 +127,22 @@ namespace MidnightClub.Racing
                 if (wt * 2 > chain.Count) return;
                 for (int k = off[chain[0]]; k < off[chain[0] + 1]; k++) if (adj[k] == chain[1]) { int ln = (lanes[k] & 15) + (lanes[k] >> 4); if (ln >= 4) big = 1; }
                 int cls = fw * 2 > chain.Count ? 2 : gr * 2 > chain.Count ? 3 : big == 1 || (fl[chain[0]] & (byte)NodeFlags.Gps) != 0 && (fl[chain[chain.Count - 1]] & (byte)NodeFlags.Gps) != 0 && chain.Count > 6 ? 1 : 0;
-                // Douglas-Peucker
-                var keep = new bool[chain.Count]; keep[0] = keep[chain.Count - 1] = true; Simplify(chain, 0, chain.Count - 1, 1.6f, keep);
+                // smooth curves (Chaikin, ends kept), then drop the points a straight line covers (Douglas-Peucker, 0.6 m)
+                var cx = new List<float>(); var cy = new List<float>();
+                foreach (int c in chain) { cx.Add(xs[c]); cy.Add(ys[c]); }
+                for (int it = 0; it < 3 && cx.Count > 2; it++)
+                {
+                    var nx = new List<float> { cx[0] }; var ny = new List<float> { cy[0] };
+                    for (int k = 0; k < cx.Count - 1; k++)
+                    {
+                        nx.Add(0.75f * cx[k] + 0.25f * cx[k + 1]); ny.Add(0.75f * cy[k] + 0.25f * cy[k + 1]);
+                        nx.Add(0.25f * cx[k] + 0.75f * cx[k + 1]); ny.Add(0.25f * cy[k] + 0.75f * cy[k + 1]);
+                    }
+                    nx.Add(cx[cx.Count - 1]); ny.Add(cy[cy.Count - 1]); cx = nx; cy = ny;
+                }
+                var keep = new bool[cx.Count]; keep[0] = keep[cx.Count - 1] = true; SimplifyXY(cx, cy, 0, cx.Count - 1, 0.6f, keep);
                 var px = new List<float>(); var py = new List<float>();
-                for (int k = 0; k < chain.Count; k++) if (keep[k]) { px.Add(xs[chain[k]]); py.Add(ys[chain[k]]); }
+                for (int k = 0; k < cx.Count; k++) if (keep[k]) { px.Add(cx[k]); py.Add(cy[k]); }
                 var p = new Poly { X = px.ToArray(), Y = py.ToArray(), Z = z / chain.Count, Cls = cls, MinX = px.Min(), MaxX = px.Max(), MinY = py.Min(), MaxY = py.Max() };
                 list.Add(p);
             };
@@ -146,6 +158,20 @@ namespace MidnightClub.Racing
             }
             polyGrid = g; polys = list;
             Log.Info("Map polylines: " + list.Count + " roads, " + list.Sum(p => p.X.Length) + " points");
+        }
+        private static void SimplifyXY(List<float> X, List<float> Y, int a, int b, float tol, bool[] keep)
+        {
+            if (b <= a + 1) return;
+            float ax = X[a], ay = Y[a], dx = X[b] - ax, dy = Y[b] - ay, L = (float)Math.Sqrt(dx * dx + dy * dy);
+            int best = -1; float bd = tol;
+            for (int i = a + 1; i < b; i++)
+            {
+                float px = X[i] - ax, py = Y[i] - ay;
+                float d = L < 0.01f ? (float)Math.Sqrt(px * px + py * py) : Math.Abs(px * dy - py * dx) / L;
+                if (d > bd) { bd = d; best = i; }
+            }
+            if (best < 0) return;
+            keep[best] = true; SimplifyXY(X, Y, a, best, tol, keep); SimplifyXY(X, Y, best, b, tol, keep);
         }
         private static void Simplify(List<int> c, int a, int b, float tol, bool[] keep)
         {
