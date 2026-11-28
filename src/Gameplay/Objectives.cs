@@ -94,7 +94,7 @@ namespace MidnightClub.Gameplay
             {
                 // top-left objective list: the main objective with its description, the next ones as titles below
                 var open = Chain.Where(q => !saves.Data.ObjectivesDone.Contains(q.Id)).Take(3).ToList();
-                float x = 0.022f, y = UI.Th.Px(26f), w = UI.Ds.Px(UI.Th.Px(420f)), pad = UI.Ds.Px(UI.Th.Px(18f));
+                float x = 0.022f + UI.HudG.X(3), y = UI.Th.Px(26f) + UI.HudG.Y(3), w = UI.Ds.Px(UI.Th.Px(420f)), pad = UI.Ds.Px(UI.Th.Px(18f));
                 var lines = Wrap(g.Text, 0.27f, w - pad * 2f - UI.Ds.Px(UI.Th.Px(46f)));
                 float h = UI.Th.Px(64f) + lines.Count * UI.Th.Px(24f) + (open.Count - 1) * UI.Th.Px(30f) + (open.Count > 1 ? UI.Th.Px(12f) : 0f);
                 UI.Kit.Glass(x, y, w, h, UI.Th.R_Lg, 1f, true);

@@ -43,7 +43,8 @@ namespace MidnightClub.Core
         public bool OwnGearbox = true, ManualShift = false;          // the real gearbox always shifts (type, ratios, shift time)
         public int GearMode = 0;                                     // 0 automatic (GTA-like), 1 manual, 2 manual with clutch
         public static readonly string[] GearModeNames = { "Automatic", "Manual", "Manual w/ clutch" };
-        public bool TyreTemps = true;                                  // tyre temperature and hot pressure simulated (off: tyres always at working temperature)
+        public bool TyreTemps = true, TyreWear = true, BrakeHeat = true;   // simulations that can be switched off (off = always optimal)
+        public bool UnusedTyreTempsAlias;                                  // tyre temperature and hot pressure simulated (off: tyres always at working temperature)
         public int SteerAssist = 5;                                    // gamepad steering assist 0 = off .. 10                               // MidnightClubPhysics.asi tyre / suspension model
         public int Difficulty = 2;                                      // 0 Novice .. 5 Unbeatable
         public static readonly string[] DifficultyNames = { "Novice", "Easy", "Medium", "Hard", "Expert", "Unbeatable" };
@@ -64,7 +65,7 @@ namespace MidnightClub.Core
         public float PoliceSpeedKmh = 115f, PoliceDifficulty = 1f;
         public long TierRep2 = 1000, TierRep3 = 3500, TierRep4 = 9000, TierRep5 = 20000;
         public float CamberSign = 1f;
-        public float CameraGForce = 1.0f, CameraFovScale = 1.0f, CameraShake = 1.0f, CockpitCamHeight = -0.03f, HoodCamHeight = 0f, CameraSwing = 1.0f, CameraDriftSwing = 1.0f;
+        public float HudGForce = 1.0f, CameraGForce = 1.0f, CameraFovScale = 1.0f, CameraShake = 1.0f, CockpitCamHeight = -0.03f, HoodCamHeight = 0f, CameraSwing = 1.0f, CameraDriftSwing = 1.0f;
         public static readonly string[] CamFovKeys = { "FovBumper", "FovHood", "FovRoof", "FovCockpit", "FovChaseNear", "FovChaseFar", "FovAction" };
         public static readonly string[] CamFovNames = { "Bumper", "Hood", "Roof", "Cockpit", "Close chase", "Far chase", "Action" };
         public float[] CamFov = { 58f, 60f, 58f, 75f, 55f, 60f, 55f };
@@ -131,7 +132,7 @@ namespace MidnightClub.Core
             c.EscLevel = Math.Max(0, Math.Min(10, Get(s, "Assists", "StabilityManagement", c.EscLevel)));
             c.Difficulty = Math.Max(0, Math.Min(5, Get(s, "Gameplay", "Difficulty", c.Difficulty)));
             c.NativePhysics = Get(s, "Physics", "Native", c.NativePhysics);
-            c.TyreTemps = Get(s, "Physics", "TyreTemperature", c.TyreTemps);
+            c.TyreTemps = Get(s, "Physics", "TyreTemperature", c.TyreTemps); c.TyreWear = Get(s, "Physics", "TyreWear", c.TyreWear); c.BrakeHeat = Get(s, "Physics", "BrakeHeat", c.BrakeHeat);
             c.OwnGearbox = true; c.ManualShift = Get(s, "Physics", "ManualShift", c.ManualShift);
             c.GearMode = Math.Max(0, Math.Min(2, Get(s, "Physics", "GearMode", c.ManualShift ? 1 : 0))); c.ManualShift = c.GearMode > 0;
             c.SteerAssist = Math.Max(0, Math.Min(10, Get(s, "Assists", "GamepadSteering", c.SteerAssist)));
@@ -147,7 +148,7 @@ namespace MidnightClub.Core
             c.TierRep2 = Get(s, "Career", "Tier2Rep", c.TierRep2); c.TierRep3 = Get(s, "Career", "Tier3Rep", c.TierRep3);
             c.TierRep4 = Get(s, "Career", "Tier4Rep", c.TierRep4); c.TierRep5 = Get(s, "Career", "Tier5Rep", c.TierRep5);
             c.CamberSign = Get(s, "Fitment", "CamberSign", c.CamberSign);
-            c.CameraGForce = Get(s, "Camera", "GForceIntensity", c.CameraGForce);
+            c.CameraGForce = Get(s, "Camera", "GForceIntensity", c.CameraGForce); c.HudGForce = Get(s, "HUD", "GForce", c.HudGForce);
             c.CameraFovScale = Get(s, "Camera", "DynamicFovIntensity", c.CameraFovScale);
             c.CameraShake = Get(s, "Camera", "ShakeIntensity", c.CameraShake);
             c.CockpitCamHeight = Get(s, "Camera", "CockpitHeight", c.CockpitCamHeight);

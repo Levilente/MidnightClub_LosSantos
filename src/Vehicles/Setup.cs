@@ -38,7 +38,7 @@ namespace MidnightClub.Vehicles
             I("Differential", "Acceleration lock", "diff", v => (50 + v * 5).ToString() + "%"),
             I("Differential", "Deceleration lock", "diff", v => (25 + v * 2.5f).ToString("0") + "%"),
             I("Differential", "Centre balance (AWD)", "diff", v => (65 + v * 3).ToString() + "% rear"),
-            I("Steering", "Steering lock", null, v => (38f + v * 1.5f).ToString("0") + "°"),
+            I("Steering", "Steering lock", "driftsusp", v => (52f + v * 1.5f).ToString("0") + "°"),   // drift knuckles only
             G(1), G(2), G(3), G(4), G(5), G(6),
         };
         public const int FinalDriveIndex = 2, GearIndex0 = 22;
@@ -63,6 +63,9 @@ namespace MidnightClub.Vehicles
         {
 
             new[] { new Part { Id = "springs", Name = "Race coilovers (adjustable)", Desc = "Adjustable coilovers with camber plates: unlocks springs, ride height (real: the car sits lower, less bump travel), damping, alignment and the camber / tyre-size fitment.", Price = 9000, Pi = 8 } },
+            new[] { new Part { Id = "driftsusp", Name = "Drift suspension (adjustable)", Desc = "Drift coilovers with angle-kit knuckles: much more steering lock (adjustable in Tuning > Steering), stiff and low. Includes the race coilover adjustments. Replaces rally suspension.", Price = 12000, Pi = 6 } },
+            new[] { new Part { Id = "offroadsusp", Name = "Rally / off-road suspension (adjustable)", Desc = "Long-travel rally dampers: the car sits higher (+6 cm), softer springs, more bump travel; includes the coilover adjustments. Replaces drift suspension.", Price = 11000, Pi = 4 } },
+            new[] { new Part { Id = "airride", Name = "Air suspension", Desc = "Air bags on every corner: hold Down on the D-pad (or X on the keyboard) to drop the car and pump it back up. Drop and camber per cm are set in Wheels > Adjust fitment.", Price = 15000, Pi = 1 } },
             new[] { new Part { Id = "spacers", Name = "Wheel spacers & adjustable hubs", Desc = "Hub spacers from 0 to +15 cm per side, adjustable in Wheels > Fitment: a wider track rolls less and transfers less load (more grip), but the steering gets heavier and kerbs bite.", Price = 3500, Pi = 2 } },
             new[] { new Part { Id = "arb", Name = "Anti-roll bars: Race (adjustable)", Desc = "Adjustable front and rear bars.", Price = 4500, Pi = 4 } },
             new[] { new Part { Id = "diff", Name = "Differential: Race (adjustable)", Desc = "Limited-slip diff with adjustable lock (and centre balance on AWD).", Price = 7500, Pi = 6 } },
@@ -102,7 +105,9 @@ namespace MidnightClub.Vehicles
         }.SelectMany(x => x).ToArray();
 
         /// <summary>Camber and tyre size are set on the coilovers (or the old fitment kit); track width needs the spacers.</summary>
-        public static bool CanCamber(OwnedVehicle r) { return r != null && (r.FitKit || Has(r, "springs")); }
+        public static bool CanCamber(OwnedVehicle r) { return r != null && (r.FitKit || Has(r, "springs") || Has(r, "driftsusp") || Has(r, "offroadsusp")); }
+        /// <summary>Air ride state (0 up .. 1 fully dropped), animated by the air ride control.</summary>
+        public static float AirState;
         public static bool CanSpace(OwnedVehicle r) { return r != null && (r.FitKit || Has(r, "spacers")); }
         /// <summary>A staged part family: Street / Sport / Race (or Sport / Race for two levels), each needing the one below.</summary>
         private static Part[] P(string id, string name, string desc, long price, int pi, int levels = 3)
@@ -157,7 +162,7 @@ namespace MidnightClub.Vehicles
             float db = Physics.HandlingMem.GetBias(h, Physics.HandlingMem.DriveBias);
             if (db > 0.05f && db < 0.95f && Has(r, "diff")) Physics.HandlingMem.SetBias(h, Physics.HandlingMem.DriveBias, Clamp(0.35f - 0.03f * V(20), 0.1f, 0.6f), null);
             // steering
-            h.SteeringLock *= 1f + 0.035f * V(21);
+            if (Has(r, "driftsusp")) h.SteeringLock *= 1.35f * (1f + 0.035f * V(21));   // drift knuckles: much more lock, adjustable
             // weight
             float w = Has(r, "weight3") ? 0.88f : Has(r, "weight2") ? 0.92f : Has(r, "weight1") ? 0.96f : 1f;
             h.Mass *= w;

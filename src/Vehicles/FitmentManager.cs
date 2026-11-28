@@ -50,12 +50,13 @@ namespace MidnightClub.Vehicles
             if (!cfg.FitmentEnabled || car == null || !car.Exists() || rec == null || car.Model.IsBike) return;
             var wheels = Stock(car);
             if (wheels == null) return;
-            bool cam = Setup.CanCamber(rec), spc = Setup.CanSpace(rec), sized = TyreSize.Custom(rec, true) || TyreSize.Custom(rec, false);
-            if (!cam && !spc && !sized) return;   // never touch stock cars
+            bool cam = Setup.CanCamber(rec), spc = Setup.CanSpace(rec), sized = TyreSize.Custom(rec, true) || TyreSize.Custom(rec, false), air = Setup.Has(rec, "airride");
+            if (!cam && !spc && !sized && !air) return;
+            float airCam = air && car == vehicles.Current ? -Setup.AirState * rec.AirDropCm * rec.AirCamberPerCm : 0f;   // never touch stock cars
             var spec = Physics.RealData.For(car);
             foreach (var w in wheels)
             {
-                float camber = cam ? (w.Front ? rec.CamberF : rec.CamberR) * (float)(Math.PI / 180.0) * cfg.CamberSign : 0f;
+                float camber = ((cam ? (w.Front ? rec.CamberF : rec.CamberR) : 0f) + airCam) * (float)(Math.PI / 180.0) * cfg.CamberSign;
                 float track = spc ? (w.Front ? rec.TrackF : rec.TrackR) / 100f : 0f;
                 bool sz = TyreSize.Custom(rec, w.Front);
                 float tyre = sz ? TyreSize.RadiusRatio(rec, spec, w.Front) : cam ? Mult(w.Front ? rec.TyreF : rec.TyreR) : 1f;
@@ -108,6 +109,12 @@ namespace MidnightClub.Vehicles
             if (list != null && list.Count == 0) list = null;
             stock[car.Handle] = list;
             if (list != null) Log.Info("Fitment: " + list.Count + " wheels OK on model " + car.Model.Hash + " (front tyre r " + list[0].Tyre.ToString("0.000") + ")");
+            if (list != null) try
+            {   // wheel record dump (finding the visual tyre width field for the rim / tyre width fitment)
+                byte* b = (byte*)list[0].Addr.ToPointer(); var sb = new System.Text.StringBuilder("Fitment wheel fields:");
+                for (int o = 0x100; o < 0x140; o += 4) sb.Append(" " + o.ToString("X") + "=" + (*(float*)(b + o)).ToString("0.###"));
+                Log.Info(sb.ToString());
+            } catch { }
             if (stock.Count > 64) stock.Clear();
             return list;
         }

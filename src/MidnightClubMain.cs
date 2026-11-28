@@ -184,6 +184,7 @@ namespace MidnightClub
                 {
                     welcomePending = 0;
                     var c = WelcomeScreen.Show(saves.Data, welcomeCalendar.DayName);
+                    UI.Minimap.Refresh(20);                     // the radar tiles are rebuilt once it is really on screen
                     if (c == WelcomeScreen.Choice.Menu) menu.Toggle();
                     else if (c == WelcomeScreen.Choice.Phone) phone.Toggle();
                     else if (c == WelcomeScreen.Choice.Story) phone.OpenExit();

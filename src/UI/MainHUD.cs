@@ -32,6 +32,7 @@ namespace MidnightClub.UI
         public void Draw(SaveData d, VehicleManager vehicles)
         {
             if (d == null) return;
+            HudG.Update(vehicles != null ? vehicles.Current : null);
             Hud.HideComponentThisFrame(HudComponent.Cash);
             Hud.HideComponentThisFrame(HudComponent.WeaponIcon);
             Hud.HideComponentThisFrame(HudComponent.VehicleName);
@@ -47,7 +48,7 @@ namespace MidnightClub.UI
             float ch = Th.Px(56f), ringD = Th.Px(42f);
             float tcw = Math.Max(Ds.Width(cash, 0.54f, Ds.Display), Ds.Width(sub, 0.22f, Ds.Display));
             float cw = Ds.Px(Th.Px(14f)) + Ds.Px(ringD) + Ds.Px(Th.Px(12f)) + tcw + Ds.Px(Th.Px(22f));
-            float rx = hx, cx0 = rx - cw, cy0 = hy, cy = cy0 + ch / 2f;
+            float rx = hx + HudG.X(1), cx0 = rx - cw, cy0 = hy + HudG.Y(1), cy = cy0 + ch / 2f;
             bool racing = Racing.RaceManager.IsRacing;   // the race card owns the top right during races
             if (!racing) Kit.Glass(cx0, cy0, cw, ch, ch * 1080f / 2f, 0.92f);
             float rcx = cx0 + Ds.Px(Th.Px(12f)) + Ds.Px(ringD / 2f);
@@ -156,8 +157,8 @@ namespace MidnightClub.UI
             su = 1.12f / 1080f;
             float rowsBottom = turbo ? 148f : 112f;
             if (extraRows > 0) rowsBottom = (turbo ? 168f : 132f) + (extraRows - 1) * 22f;
-            sx0 = 0.985f - Ds.Px(RefW * su);
-            sy0 = 0.965f - rowsBottom * su;
+            sx0 = 0.985f - Ds.Px(RefW * su) + HudG.X(0);
+            sy0 = 0.965f - rowsBottom * su + HudG.Y(0);
             // rev band
             Box("spd_frame", 0f, 0f, RefW, RefH, Color.White);
             int step = Math.Max(0, Math.Min(50, (int)Math.Round(rpmShown * 50f))) * 2;

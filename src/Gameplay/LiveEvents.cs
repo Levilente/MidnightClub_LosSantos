@@ -81,7 +81,7 @@ namespace MidnightClub.Gameplay
             int left = ends - now;
             if (left <= 0) { Toast.Post("~y~Live event~s~ over. Another one soon."); cur = null; next = now + 18 * 60000; return; }
             if (RaceManager.IsRacing || (Phone.PhoneManager.Instance != null && Phone.PhoneManager.Instance.IsVisible)) return;
-            float w = Ds.Px(0.2f), x = 0.985f - w, y = 0.18f;
+            float w = Ds.Px(0.2f), x = 0.985f - w + HudG.X(4), y = 0.18f + HudG.Y(4);
             Ds.Rect(x, y, w, 0.062f, Ds.A(Ds.Bg, 0.82f)); Ds.Rect(x, y, Ds.Px(0.0035f), 0.062f, Ds.Amber);
             Ds.T("LIVE EVENT  ·  " + (left / 60000) + ":" + (left / 1000 % 60).ToString("00"), x + Ds.Px(0.012f), y + 0.006f, 0.22f, Ds.Amber, Ds.Display);
             Ds.T(Ds.Fit(cur.Text, 0.3f, w - Ds.Px(0.02f)), x + Ds.Px(0.012f), y + 0.024f, 0.3f, Ds.Text);

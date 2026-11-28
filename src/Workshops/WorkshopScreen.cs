@@ -118,12 +118,12 @@ namespace MidnightClub.Workshops
         }
 
         // ------------------------------------------------------------------ tabs (GTA VI mod shop layout)
-        private static readonly string[] TabNames = { "PRO BUILDS", "COSMETICS", "BODYWORK", "PERFORMANCE", "WHEELS", "INTERIOR" };
+        private static readonly string[] TabNames = { "PRO BUILDS", "COSMETICS", "BODYWORK", "PERFORMANCE", "WHEELS", "INTERIOR", "TUNING" };
         private Menu[] tabs; private int curTab; private int shopCardUntil;
 
         private void BuildTabs()
         {
-            tabs = new[] { ProBuilds(), Cosmetics(), Body(), Performance(), Wheels(), Interior() };
+            tabs = new[] { ProBuilds(), Cosmetics(), Body(), Performance(), Wheels(), Interior(), TuningTab() };
             for (int i = 0; i < tabs.Length; i++) { tabs[i].Tab = i; tabs[i].OnBack = () => done = true; }
         }
 
@@ -312,6 +312,7 @@ namespace MidnightClub.Workshops
             {
                 c.Add(Tree("Brakes", 12, 0.03, "side", "brakes"));
                 c.Add(Tree("Springs & dampers", 15, 0.03, "side", "springs"));
+                c.Add(PartItem("driftsusp")); c.Add(PartItem("offroadsusp")); c.Add(PartItem("airride"));
                 c.Add(PartItem("arb"));
                 c.Add(PathItem("Weight reduction", "weight"));
             }))) { Value = () => GtaLevel(12), Description = () => "Brakes, springs and dampers, anti-roll bars and weight reduction." });
@@ -443,10 +444,30 @@ namespace MidnightClub.Workshops
             return n <= 0 ? "" : i < 0 ? "Stock" : "Level " + (i + 1);
         }
 
+        /// <summary>The tuning setup right in the shop: every change shows on the car in the bay as you make it.</summary>
+        private Menu TuningTab()
+        {
+            var m = new Menu("Tuning", Title());
+            m.OnOpen = () =>
+            {
+                focus = "side"; curTab = 6;
+                var t = Setup.Menu(vehicles, menus, saves);
+                m.Items.Clear(); foreach (var it in t.Items) m.Add(it);
+            };
+            m.OnOpen();
+            return m;
+        }
+
         private Menu PerfCat(string title, string camFocus, Action<Menu> fill)
         {
             var m = new Menu(title, Title());
-            m.OnOpen = () => { focus = camFocus; curTab = 3; };
+            m.OnOpen = () =>
+            {   // rebuilt every time it shows: what a purchase unlocks (intercooler after a turbo...) appears at once
+                focus = camFocus; curTab = 3;
+                int sel = m.Selected; m.Items.Clear(); fill(m);
+                if (m.Items.Count == 0) m.Add(new MenuItem("Nothing for this car") { Enabled = false });
+                m.Selected = Math.Max(0, Math.Min(sel, m.Items.Count - 1));
+            };
             fill(m);
             if (m.Items.Count == 0) m.Add(new MenuItem("Nothing for this car") { Enabled = false });
             return m;
@@ -466,6 +487,8 @@ namespace MidnightClub.Workshops
                 if (!Pay(price, p.Name)) return;
                 rec.Parts.Add(p.Id);
                 if (p.Id == "awd") rec.Parts.Remove("rwd"); if (p.Id == "rwd") rec.Parts.Remove("awd");
+                if (p.Id == "driftsusp") rec.Parts.Remove("offroadsusp"); if (p.Id == "offroadsusp") rec.Parts.Remove("driftsusp");
+                if ((p.Id == "driftsusp" || p.Id == "offroadsusp") && !rec.Parts.Contains("springs")) rec.Parts.Add("springs");   // includes the coilover adjustments
                 Setup.ApplyAudio(car, rec);
                 Bought(p.Name, price);
             }) { Value = () => rec.Parts.Contains(p.Id) ? "~g~INSTALLED" : "$" + price.ToString("N0") + "  ·  PI +" + p.Pi, Description = () => p.Desc + " Unlocks its settings in Hub > Garage > Tuning setup." };
@@ -717,6 +740,11 @@ namespace MidnightClub.Workshops
                     m.Add(Adjust("Rear spacers", () => rec.TrackR, v => rec.TrackR = v, 0f, 15f, 0.5f, "+0.0 cm;-0.0 cm;0 cm", "rear"));
                 }
                 if (!spc) m.Add(PartItem("spacers"));
+                if (Setup.Has(rec, "airride"))
+                {
+                    m.Add(Adjust("Air ride drop", () => rec.AirDropCm, v => rec.AirDropCm = v, 0f, 15f, 0.1f, "0.0 cm", "side"));
+                    m.Add(Adjust("Air ride camber per cm", () => rec.AirCamberPerCm, v => rec.AirCamberPerCm = v, 0f, 1.5f, 0.05f, "0.00 deg", "side"));
+                }
                 if (!cam) m.Add(new MenuItem("Camber: needs the race coilovers") { Enabled = false, Description = () => "Performance > Platform & handling > Springs & dampers: the top level is the race coilovers." });
                 m.Add(new MenuItem("Reset to stock", () =>
                 {
@@ -991,6 +1019,17 @@ namespace MidnightClub.Workshops
             return true;
         }
 
+        /// <summary>Rebuilds the menu on screen after a purchase, so newly unlocked options appear without backing out.</summary>
+        private void RefreshOpenMenu()
+        {
+            try
+            {
+                var cur = menus.Current; if (cur == null || cur.OnOpen == null || cur.IsShopList) return;
+                int sel = cur.Selected; cur.OnOpen(); cur.Selected = Math.Max(0, Math.Min(sel, cur.Items.Count - 1));
+            }
+            catch { }
+        }
+
         private void Bought(string what, long price, bool countAsMod = true)
         {
             pvCompound = pvEcu = pvNos = -1;
@@ -1002,6 +1041,7 @@ namespace MidnightClub.Workshops
             vehicles.Capture();
             saves.Save();
             Function.Call(Hash.PLAY_SOUND_FRONTEND, -1, "PURCHASE", "HUD_LIQUOR_STORE_SOUNDSET", true);
+            RefreshOpenMenu();
             Flash("~g~" + what);
             if (price > 0) EventBus.Publish(new WorkshopPurchaseEvent(what));
         }
@@ -1103,7 +1143,7 @@ namespace MidnightClub.Workshops
         private static readonly Color White = Color.FromArgb(255, 245, 245, 245), Dim = Color.FromArgb(255, 170, 170, 175), Ink = Color.FromArgb(255, 18, 18, 22);
         private static readonly Font Cond = Font.ChaletComprimeCologne;
 
-        private static readonly string[] TabIcons = { "award", "palette", "car-front", "gauge", "disc-3", "sparkles" };
+        private static readonly string[] TabIcons = { "award", "palette", "car-front", "gauge", "disc-3", "sparkles", "sliders-horizontal" };
 
         private void DrawShop(Menu m)
         {
@@ -1134,12 +1174,12 @@ namespace MidnightClub.Workshops
                     UI.Textures.Draw("li_" + TabIcons[i], bx + bw / 2f, tcy, UI.Th.Px(20f), on ? UI.Th.On(acc) : (i == w.DiscountTab ? UI.Th.Amber : UI.Th.Sub));
                 }
                 UI.Kit.KeyHint(Control.FrontendRb, "", sx + TabNames.Length * slotW + UI.Ds.Px(UI.Th.Px(6f)), tcy);
-                string tn = TabNames[Math.Max(0, Math.Min(5, curTab))] + (w.DiscountTab == curTab ? "   ·   SPECIALTY -15%" : "");
+                string tn = TabNames[Math.Max(0, Math.Min(TabNames.Length - 1, curTab))] + (w.DiscountTab == curTab ? "   ·   SPECIALTY -15%" : "");
                 UI.Ds.TM(tn, ix, y + hh - UI.Th.Px(16f), 0.26f, w.DiscountTab == curTab ? UI.Th.Amber : UI.Th.Sub, Cond);
             }
             else
             {
-                UI.Ds.TM(w.Name.ToUpperInvariant() + "  /  " + TabNames[Math.Max(0, Math.Min(5, curTab))], ix, y + UI.Th.Px(26f), 0.24f, acc, Cond);
+                UI.Ds.TM(w.Name.ToUpperInvariant() + "  /  " + TabNames[Math.Max(0, Math.Min(TabNames.Length - 1, curTab))], ix, y + UI.Th.Px(26f), 0.24f, acc, Cond);
                 UI.Ds.TM(UI.Ds.Fit((m.Title ?? "").ToUpperInvariant(), 0.72f, iw, Cond), ix, y + UI.Th.Px(60f), 0.72f, UI.Th.Text, Cond);
             }
             y += hh + UI.Th.Px(12f);

@@ -41,7 +41,7 @@ typedef struct
     float brakeOn, brakeFade, brakeMassF, brakeMassR, ackermann, bumpCamF, bumpCamR, bumpToeF;   /* 220..227 brake heat: fade starts at (C), disc mass per wheel (kg); Ackermann share; camber / toe change per metre of bump (rad/m) */
     float clutchReq, draft;   /* 229: depth in another vehicle's wake (0..1) */                                                      /* 228: the gearbox needs the clutch pedal to shift cleanly (H-pattern manual, clutch mode) */
     float dmgToe[MAXW];                                                          /* 230..239 misalignment from crash damage (rad) */
-    float lowerF, lowerR, spacerF, spacerR, pad244[6];                           /* 240..249 ride height drop (m, + = lower), wheel spacers (m per side) */
+    float lowerF, lowerR, spacerF, spacerR, wearOn, airDrop, airCamber, pad247[3];   /* ...; tyre wear simulated; air ride drop (m) and camber per metre of drop (rad/m) */                           /* 240..249 ride height drop (m, + = lower), wheel spacers (m per side) */
 } VParams;
 #define VP_N ((int)(sizeof(VParams) / 4))
 
@@ -614,11 +614,13 @@ static void vehStep(Veh *v, u64 *wp, int nw, float dt)
             if (s->temp > 160) s->temp = 160; if (s->temp < amb - 5) s->temp = amb - 5;
             if (!(p->thermal > 0.5f)) s->temp = p->tOpt > 0 ? p->tOpt : 80;   /* temperature simulation off: always at working temperature */
             s->wear += 6e-8f * pSl * dt; if (s->wear > 1) s->wear = 1;
+            if (!(p->wearOn > 0.5f)) s->wear = 0;                                     /* wear off: always fresh rubber */
             float pc = s->front ? p->pressF : p->pressR; if (pc < 10) pc = 32;
             s->press = pc * (s->temp + 273.0f) / (amb + 273.0f);
             float tw = p->tWin > 5 ? p->tWin : 40, dT = (s->temp - (p->tOpt > 0 ? p->tOpt : 80)) / tw;
             float muT = dT < 0 ? 1 - p->coldLoss * (dT * dT > 1 ? 1 : dT * dT) : 1 - p->hotLoss * (dT * dT > 2.5f ? 2.5f : dT * dT);
             float po = p->pOpt > 5 ? p->pOpt : 32, dp = (s->press - po) / po;
+            if (!(p->thermal > 0.5f)) dp = 0;                                            /* temperature off: always at the ideal pressure */
             float muP = 1 - 0.3f * dp * dp, muW = 1 - 0.25f * s->wear, muC = 1 - 5.0f * s->gam * s->gam; if (muC < 0.45f) muC = 0.45f;
             float mu = muT * muP * muW * muC; if (mu < 0.5f) mu = 0.5f; if (mu > 1.1f) mu = 1.1f;
             s->muF = mu;
@@ -711,6 +713,7 @@ static void vehStep(Veh *v, u64 *wp, int nw, float dt)
         if (bt == 2 && gear == 1 && !neutral) { float ws = fabsf(wd) * fabsf(ratio) * kR, er = v->engW * RPM_W; if (er > ws + 50) { float sl = 1 - ws / er; if (sl < 0) sl = 0; tqMul *= 1 + ((p->tcStall > 1 ? p->tcStall : 2.0f) - 1) * sl; } }
         if (v->pedOwn && v->pClutch > 0.05f) { float cp = 1.0f - v->pClutch; if (cp < clutch) clutch = cp; }   /* clutch pedal */
         { short hg = *(short *)(veh + 0x886); short gw = (short)(gear > hg && hg > 0 ? hg : gear); *(short *)(veh + 0x880) = gw; *(short *)(veh + 0x882) = gw; }
+        if (v->pedOwn) { *(float *)(veh + 0x8D8) = rev ? -thr : thr; *(float *)(veh + 0x8D4) = clutch; }   /* GTA's engine sound follows our pedal and clutch (load, revving in neutral) */
         #undef RPMG
     }
     if (hand > 0.5f && thr > 0.1f && p->bike < 0.5f) clutch = 0.0f;                 /* handbrake + throttle: clutch in (rev up, drift entries) */

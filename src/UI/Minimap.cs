@@ -74,7 +74,8 @@ namespace MidnightClub.UI
                 float hd = ped.IsInVehicle() ? ped.CurrentVehicle.Heading : ped.Heading;
                 string[] dirs = { "N", "NW", "W", "SW", "S", "SE", "E", "NE" };
                 string dir = dirs[(int)Math.Round(((hd % 360f) + 360f) % 360f / 45f) % 8];
-                float ph = Th.Px(34f), ty = y - ph - Th.Px(8f);
+                x += HudG.X(2);
+                float ph = Th.Px(34f), ty = y - ph - Th.Px(8f) + HudG.Y(2);
                 float dw = Ds.Width(dir, 0.34f, Ds.Display);
                 string st = string.IsNullOrEmpty(street) ? "" : Ds.Fit(street.ToUpperInvariant(), 0.28f, w - dw - Ds.Px(Th.Px(60f)), Ds.Display);
                 float pw = Ds.Px(Th.Px(12f)) + Ds.Px(Th.Px(30f)) + Ds.Px(Th.Px(10f)) + Ds.Width(st, 0.28f, Ds.Display) + Ds.Px(Th.Px(16f));

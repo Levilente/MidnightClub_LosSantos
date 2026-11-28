@@ -282,7 +282,7 @@ namespace MidnightClub.Physics
             if (s.Bike) { esc = 0; tcs = player ? tcs : Math.Min(tcs, 5); }
             float pw = PowerOf(car);
             if (player) { float eh = car.EngineHealth; if (eh < 900f) pw *= 0.55f + 0.45f * Math.Max(0f, eh) / 900f; }   // a damaged engine loses power
-            string key = (player ? "P|" : "A|") + (cfg.TyreTemps ? "T" : "t") + (int)(pw * 50f) + "|" + L.Key + "|" + wc + "|" + tcs + "|" + abs + "|" + esc + "|" + (parked ? 1 : 0) + "|" + (int)(wet * 50f) + (player ? "|" + Vehicles.Setup.Key(rec) : "");
+            string key = (player ? "P|" : "A|") + (cfg.TyreTemps ? "T" : "t") + (cfg.TyreWear ? "W" : "w") + (cfg.BrakeHeat ? "B" : "b") + (int)(pw * 50f) + "|" + L.Key + "|" + wc + "|" + tcs + "|" + abs + "|" + esc + "|" + (parked ? 1 : 0) + "|" + (int)(wet * 50f) + (player ? "|" + Vehicles.Setup.Key(rec) : "");
             float[] p;
             if (paramCache.TryGetValue(key, out p) && !player) return p;
             p = new float[VP];
@@ -308,7 +308,7 @@ namespace MidnightClub.Physics
             p[44] = 1f; p[45] = pw;
             // suspension
             int level = Math.Max(0, Math.Min(4, Function.Call<int>(Hash.GET_VEHICLE_MOD, car, 15) + 1));
-            bool coil = Vehicles.Setup.Has(rec, "springs"), bars = Vehicles.Setup.Has(rec, "arb");
+            bool coil = Vehicles.Setup.Has(rec, "springs") || Vehicles.Setup.Has(rec, "driftsusp") || Vehicles.Setup.Has(rec, "offroadsusp"), bars = Vehicles.Setup.Has(rec, "arb");
             float f = Suspension.RideHz(s, level, coil);
             float arb = kind == "Super" ? 0.9f : kind == "Sports" ? 0.75f : heavy ? 0.6f : kind == "OffRoad" ? 0.3f : kind == "Muscle" || kind == "Sedans" ? 0.45f : 0.55f;
             arb *= (1f + 0.1f * level) * (bars ? 1.15f : 1f);
@@ -438,10 +438,17 @@ namespace MidnightClub.Physics
             if (player) shMs *= 1f - 0.2f * Vehicles.Setup.Level(rec, "clutch");   // sport / race clutch
             p[214] = shMs / 1000f; p[215] = 2.0f; p[216] = 0f; p[217] = L.Engine.PeakHpRpm;
             if (bt == 6) { p[218] = L.Gear.Final * 2.4f; p[219] = L.Gear.Final * 0.45f; }
-            p[220] = 1f; p[229] = player ? Draft : 0f;
+            p[220] = cfg.BrakeHeat ? 1f : 0f; p[229] = player ? Draft : 0f; p[244] = cfg.TyreWear ? 1f : 0f;
             // ride height (coilovers): the body sits lower on its springs (+ = lower, m); spacers widen the track (m per side)
-            float lower = player && coil ? -0.009f * Vehicles.Setup.TuneValue(rec, 11) : 0f;
+            bool adj = coil || Vehicles.Setup.Has(rec, "driftsusp") || Vehicles.Setup.Has(rec, "offroadsusp");
+            float lower = player && adj ? -0.009f * Vehicles.Setup.TuneValue(rec, 11) : 0f;
+            if (player && Vehicles.Setup.Has(rec, "offroadsusp")) lower -= 0.06f;                      // rally: sits higher
+            if (player && Vehicles.Setup.Has(rec, "driftsusp")) lower += 0.015f;                       // drift: a touch lower
+            float air = player && Vehicles.Setup.Has(rec, "airride") ? Vehicles.Setup.AirState * Math.Max(0f, rec.AirDropCm) / 100f : 0f;
+            lower += air;
+            if (air > 0f) { float cam = -air * 100f * rec.AirCamberPerCm * D; p[195] += cam; p[196] += cam; }   // air ride: the wheels lean in as it drops
             p[240] = lower; p[241] = lower;
+            if (player && Vehicles.Setup.Has(rec, "offroadsusp")) { p[51] *= 0.85f; p[52] *= 0.85f; p[66] *= 1.4f; p[67] *= 1.4f; }
             p[242] = player && Vehicles.Setup.CanSpace(rec) ? Math.Max(0f, rec.TrackF) / 100f : 0f;
             p[243] = player && Vehicles.Setup.CanSpace(rec) ? Math.Max(0f, rec.TrackR) / 100f : 0f;
             if (sh != null && sh.brakes != null && sh.brakes.front != null)

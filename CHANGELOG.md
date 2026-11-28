@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.69.0
+- Settings: tyre wear, tyre temperature and brake heat can each be switched off (off = always optimal: fresh rubber, ideal temperature and pressure, full brake bite).
+- New suspension options (Platform & handling): drift suspension (angle-kit knuckles: much more lock, adjustable steering lock – only with it now), rally / off-road suspension (+6 cm ride height, softer, more travel), air suspension (hold D-pad down / X to dump and pump up; drop 0–15 cm in 0.1 cm steps and camber per cm in Wheels > Adjust fitment, visual and physical).
+- Workshops: a Tuning tab right in the shop with the car in view; menus rebuild after a purchase, so newly available options (intercooler after a turbo, spacer adjustment after spacers...) appear at once.
+- GTA's engine sound gets our throttle and clutch (load and revving follow the simulated engine).
+- G-force reactive HUD: speedometer, cash card, road name, objectives and live event each move on their own spring around their place (HUD G-force setting).
+- Minimap: the tiles are rebuilt after the welcome screen and when leaving a garage (no more empty radar until the first pause).
+- The factory drift cars are gone from dealers, races and traffic picks: build your own drift car.
+- Wheel record dump in the log (for the visual tyre width).
+
+
 ## 0.68.0
 - Session start like Midnight Club LA: the game loads straight into the welcome screen over a slow flight high above Los Santos; Hit the streets (or any choice) dives the camera down behind your active car, parked in front of the garage it lives in – no garage interior first.
 - Garage interior: the minimap is hidden.

@@ -378,6 +378,7 @@ namespace MidnightClub.Garages
                     Function.Call(Hash.SET_VEHICLE_ON_GROUND_PROPERLY, car, 5f);
                     saves.Data.CurrentVehicleId = chosen.Id;
                     Script.Wait(400);                                // let the street and the car settle before the fade-in
+                    UI.Minimap.Refresh(30);
                 }
                 catch (Exception ex) { Log.Error("Spawning car outside garage", ex); }
                 IsInside = false;

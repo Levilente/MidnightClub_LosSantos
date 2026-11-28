@@ -87,6 +87,7 @@ namespace MidnightClub.Vehicles
                     if (string.IsNullOrEmpty(info.Id) || info.Id == "carnotfound") info.Id = "0x" + model.Hash.ToString("X8");
                     info.DisplayName = Localize(label, info.Id);
                     info.Make = Localize(Function.Call<string>(Hash.GET_MAKE_NAME_FROM_VEHICLE_MODEL, model.Hash), "");
+                    if (info.Id != null && info.Id.StartsWith("drift")) { info.Enabled = false; info.DealershipEligible = false; }   // the factory drift cars: build your own drift car instead
                     info.MaxSpeed = Function.Call<float>(Hash.GET_VEHICLE_MODEL_ESTIMATED_MAX_SPEED, model.Hash);
                     info.Acceleration = Function.Call<float>(Hash.GET_VEHICLE_MODEL_ACCELERATION, model.Hash);
                     info.Braking = Function.Call<float>(Hash.GET_VEHICLE_MODEL_MAX_BRAKING, model.Hash);

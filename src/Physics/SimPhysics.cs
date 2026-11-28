@@ -326,6 +326,7 @@ namespace MidnightClub.Physics
             setVx = Vector3.Dot(nv, fwd);
             GamepadAssist(car, L, speed, vx, beta, yaw, dt);
             ManualShifting(car);
+            AirRide(car, dt);
             if (!ground) { WriteGrip(h, L, 1f, 1f, 1f); SteeringByspeed(h, speed); return; }
             // ---- tyres: loads, load sensitivity, combined slip
             float m = L.Mass, g = 9.81f, wb = Math.Max(1f, spec.Wheelbase), track = Math.Max(0.6f, spec.Track);
@@ -428,6 +429,19 @@ namespace MidnightClub.Physics
         // Automatic mode: Square / Left Shift moves the selector P R N D S forward, Circle / Left Ctrl back (P and R only
         // when nearly stopped). Manual mode: Circle / Left Shift up, Square / Left Ctrl down (down from first = reverse).
         // The pedals go straight to the gearbox (no GTA brake-to-reverse); neutral or handbrake + throttle revs the engine.
+        // air ride: hold D-pad down (keyboard X) to drop / pump up
+        private float airHold; private bool airDown, airFired;
+        private void AirRide(Vehicle car, float dt)
+        {
+            var rec = vehicles.CurrentRecord;
+            if (rec == null || !Setup.Has(rec, "airride")) { Setup.AirState = 0f; airDown = false; return; }
+            bool held = Function.Call<bool>(Hash.IS_DISABLED_CONTROL_PRESSED, 2, (int)Control.FrontendDown) && Game.LastInputMethod == InputMethod.GamePad || Game.IsKeyPressed(System.Windows.Forms.Keys.X);
+            if (held) { airHold += dt; if (airHold > 0.6f && !airFired) { airFired = true; airDown = !airDown; Function.Call(Hash.PLAY_SOUND_FRONTEND, -1, airDown ? "Hit_Out" : "Hit_In", "PLAYER_SWITCH_CUSTOM_SOUNDSET", true); } }
+            else { airHold = 0f; airFired = false; }
+            float target = airDown ? 1f : 0f, rate = airDown ? 0.9f : 0.6f;          // dumps faster than it pumps up
+            Setup.AirState += Math.Max(-rate * dt, Math.Min(rate * dt, target - Setup.AirState));
+        }
+
         private bool kUp, kDn; private int sel = 3, selCar; private float revHold;
         public static readonly string[] SelNames = { "P", "R", "N", "D", "S" };
         public int Selector { get { return sel; } }
