@@ -37,7 +37,7 @@ namespace MidnightClub.UI
             items.RemoveAll(i => now - i.Born > i.Life);
             if (items.Count == 0) return;
             bool hud = !Function.Call<bool>(Hash.IS_RADAR_HIDDEN);
-            float y = hud ? Bottom : 0.95f;
+            float y = Game.GameTime - Minimap.DrawnAt < 300 ? Math.Min(Bottom, Minimap.TopY - Th.Px(10f)) : hud ? Bottom : 0.95f;   // always above the radar
             float tw = W - Ds.Px(Th.Px(84f));
             foreach (var it in items)
             {

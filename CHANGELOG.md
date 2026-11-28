@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.72.1
+- Radar: blips come straight from the mod's own blip list (no world-wide scan) plus the map waypoint and police; each blip read on its own, so one odd blip can't empty the radar; GPS route follows the waypoint / race route again. North badge is a texture now (black disc, white N) - native text drew under the sprites.
+- Notifications stack above the radar and street name instead of behind the radar.
+- Performance (hitches): hiding the game's blips no longer walks ~900 sprite types every second (slow background sweep, then only the types in use); traffic physics scan sorts by one distance read per car, rebuilds at most 5 cars per 200 ms and refreshes each car every 5 s instead of 2 s; radar roads use fewer sprites on straight runs.
+
+
 ## 0.72.0
 - Big progression rebalance: wheelspins removed completely (they fed XP back into levels and paid up to $100,000). Much steeper driver level curve (level 10 ≈ 25k XP, level 25 ≈ 133k, level 50 ≈ 490k); less XP from discoveries and style; smaller level cash; level reward cars only every tenth level (Futo, Sultan, Elegy RH8, Jester, Entity XF) instead of free supercars. Lower daily login, daily / weekly, live event, collection, mastery and discipline payouts; cars sell for 50 % of value (was 70 %).
 - Tyres: road and track compounds +7 % grip and softer load sensitivity, sliding rubber keeps ~88 % of peak grip (was 82 %): less understeer, no snap oversteer, still slides. Drift and drag tyres unchanged.

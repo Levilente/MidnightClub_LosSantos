@@ -57,6 +57,8 @@ namespace MidnightClub.UI
         private static System.Collections.Generic.List<RB> blips = new System.Collections.Generic.List<RB>(); private static int blipsAt;
         private static Vector3 gpsTarget; private static bool gpsOn;
 
+        /// <summary>Top of the radar block (street chip) on the UI canvas and when it was last drawn: notifications stack above it.</summary>
+        public static float TopY = 0.745f; public static int DrawnAt = -100000;
         public static void Draw()
         {
             try
@@ -97,6 +99,7 @@ namespace MidnightClub.UI
                 float dw = Ds.Width(dir, 0.34f, Ds.Display);
                 string st = string.IsNullOrEmpty(street) ? "" : Ds.Fit(street.ToUpperInvariant(), 0.28f, w - dw - Ds.Px(Th.Px(60f)), Ds.Display);
                 float pw = Ds.Px(Th.Px(12f)) + Ds.Px(Th.Px(30f)) + Ds.Px(Th.Px(10f)) + Ds.Width(st, 0.28f, Ds.Display) + Ds.Px(Th.Px(16f));
+                TopY = ty; DrawnAt = Game.GameTime;
                 Kit.Glass(x, ty, Math.Min(w, pw), ph, ph * 1080f / 2f, 0.92f);
                 float bcx = x + Ds.Px(Th.Px(6f)) + Ds.Px(Th.Px(15f)), cy = ty + ph / 2f;
                 Kit.Pill(bcx - Ds.Px(Th.Px(15f)), cy - Th.Px(13f), Ds.Px(Th.Px(30f)), Th.Px(26f), Th.Accent);
@@ -158,9 +161,9 @@ namespace MidnightClub.UI
                         var cur = map(pl.X[i], pl.Y[i]);
                         float dx = cur.X - prev.X, dy = cur.Y - prev.Y, d2 = dx * dx + dy * dy;
                         bool end = i == pl.X.Length - 1;
-                        if (!end && d2 < 9f) continue;
+                        if (!end && d2 < 16f) continue;
                         float ang = (float)Math.Atan2(dy, dx);
-                        if (!end && !float.IsNaN(lastAng) && d2 < 64f && Math.Abs(Delta(ang, lastAng)) < 0.12f) continue;
+                        if (!end && !float.IsNaN(lastAng) && d2 < 144f && Math.Abs(Delta(ang, lastAng)) < 0.08f) continue;
                         seg(prev, cur, wpx, col);
                         if (!end && wpx > 2.4f && !float.IsNaN(lastAng) && Math.Abs(Delta(ang, lastAng)) > 0.35f && prev.X * prev.X + prev.Y * prev.Y < rPx * rPx * 0.9f)
                             Textures.DrawRotPhys("mm_cap", pcx + prev.X / sw, pcy + prev.Y / 720f, wpx * 1.3f, wpx * 1.3f, 0f, col);   // round joint on a real corner
@@ -201,39 +204,52 @@ namespace MidnightClub.UI
             {
                 n = new PointF(n.X / nd * rPx * 0.98f, n.Y / nd * rPx * 0.98f);
                 float nx = pcx + n.X / sw, ny = pcy + n.Y / 720f;
-                Textures.DrawRotPhys("mm_cap", nx, ny, 12f, 12f, 0f, Color.FromArgb(245, 0, 0, 0));
-                Ds.TM("N", Ds.UX(nx), Ds.UY(ny), 0.17f, Color.White, Ds.Display, GTA.UI.Alignment.Center);
+                Textures.DrawRotPhys("mm_north", nx, ny, 13f, 13f, 0f, Color.White);   // black badge, white N baked in (sprites draw over native text)
             }
         }
 
+        /// <summary>The radar's blips: the mod's own (registered in BlipRegistry, no world-wide scan), the map waypoint
+        /// and police units. Each blip is read on its own, so one odd blip can't empty the radar.</summary>
         private static void CollectBlips()
         {
             var l = new System.Collections.Generic.List<RB>();
             bool gps = false; Vector3 tgt = gpsTarget;
             try
             {
-                foreach (var b in World.GetAllBlips())
+                int wp = Function.Call<int>(Hash.GET_FIRST_BLIP_INFO_ID, (int)BlipSprite.Waypoint);
+                if (Function.Call<bool>(Hash.DOES_BLIP_EXIST, wp))
+                {
+                    var pos = Function.Call<Vector3>(Hash.GET_BLIP_INFO_ID_COORD, wp);
+                    tgt = pos; gps = true; l.Add(new RB { P = pos, C = Color.FromArgb(255, 250, 204, 21), Pin = true, Size = 16f });
+                }
+            }
+            catch { }
+            var all = BlipRegistry.Ours();
+            try { all.AddRange(World.GetAllBlips(BlipSprite.PoliceCar, BlipSprite.PoliceOfficer, BlipSprite.PoliceHelicopterAnimated)); } catch { }
+            foreach (var b in all)
+            {
+                try
                 {
                     if (b == null || !b.Exists()) continue;
                     var s = b.Sprite;
-                    if (s == BlipSprite.Player || s == BlipSprite.North) continue;
+                    if (s == BlipSprite.Player || s == BlipSprite.North || s == BlipSprite.Waypoint) continue;
                     if (b.Alpha < 30 || b.DisplayType == BlipDisplayType.NoDisplay) continue;
                     var pos = b.Position;
-                    if (s == BlipSprite.Waypoint) { tgt = pos; gps = true; l.Add(new RB { P = pos, C = Color.FromArgb(255, 250, 204, 21), Pin = true, Size = 16f }); continue; }
                     if (b.ShowRoute && !gps) { tgt = pos; gps = true; }
                     var rb = new RB { P = pos, C = BlipColour(b.Color), Icon = IconOf(s), Size = 15f };
                     if (s == BlipSprite.PoliceCar || s == BlipSprite.PoliceOfficer || s == BlipSprite.PoliceHelicopterAnimated) { rb.Police = true; rb.Size = 12f; }
                     if (rb.Icon == null) rb.Size = 9f;                       // plain markers stay small
                     l.Add(rb);
                 }
+                catch { }
             }
-            catch { }
             gpsTarget = tgt; gpsOn = gps;
             l.Sort((a, c) => (a.Icon == null ? 0 : 1).CompareTo(c.Icon == null ? 0 : 1));   // icons on top of plain dots
             blips = l;
+            if (!loggedBlips) { loggedBlips = true; Core.Log.Info("Radar blips: " + l.Count + " (own " + all.Count + "), gps " + gps); }
         }
+        private static bool loggedBlips;
 
-        /// <summary>Our icon for each kind of map marker the mod uses.</summary>
         private static string IconOf(BlipSprite s)
         {
             switch (s)

@@ -180,7 +180,7 @@ namespace MidnightClub.Physics
                     }
                 }
                 else PlayerActive = false;
-                if (Game.GameTime >= nextScan) { nextScan = Game.GameTime + 400; Scan(playerCar, cfg); }
+                if (Game.GameTime >= nextScan) { nextScan = Game.GameTime + 200; Scan(playerCar, cfg); }
                 // developer mode: the last ~90 s of your car's physics, for analysis (probe\sim.bin)
                 if (cfg.DevMode && PlayerActive && Game.GameTime > nextDump && Probe.BaseDir != null)
                 {
@@ -209,8 +209,11 @@ namespace MidnightClub.Physics
         {
             foreach (var e in reg.Values) e.Seen = false;
             var ped = Game.Player.Character;
-            var near = World.GetNearbyVehicles(ped.Position, 160f);
-            Array.Sort(near, (a, b) => a.Position.DistanceToSquared(ped.Position).CompareTo(b.Position.DistanceToSquared(ped.Position)));
+            var pp = ped.Position;
+            var near = World.GetNearbyVehicles(pp, 160f);
+            var dist = new float[near.Length];                       // one position read per car (sorting used to read them O(n log n) times)
+            for (int i = 0; i < near.Length; i++) { try { dist[i] = near[i] != null ? near[i].Position.DistanceToSquared(pp) : float.MaxValue; } catch { dist[i] = float.MaxValue; } }
+            Array.Sort(dist, near);
             int n = 0, built = 0;
             foreach (var car in near)
             {
@@ -226,8 +229,8 @@ namespace MidnightClub.Physics
                 e.Seen = true;
                 if (power.ContainsKey(car.Handle)) PowerOf(car);
                 if (Game.GameTime < e.Refresh && e.Addr == car.MemoryAddress.ToInt64()) continue;
-                if (++built > 10) { e.Seen = true; continue; }          // spread the work: at most 10 vehicles (re)built per scan
-                e.Refresh = Game.GameTime + 2000; e.Addr = car.MemoryAddress.ToInt64();
+                if (++built > 5) { e.Seen = true; continue; }           // spread the work: at most 5 vehicles (re)built per scan (twice as many scans)
+                e.Refresh = Game.GameTime + 5000; e.Addr = car.MemoryAddress.ToInt64();
                 try
                 {
                     var L = Vehicles.Drivetrain.ForDisplay(car, null); if (L == null) continue;
