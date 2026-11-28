@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.70.1
+- Radar icons: every kind of marker the mod uses gets its own badge (races / checkered flag, time trials, garages, garages for sale, dealerships, workshops, car meets, clubs, your cars and bikes, police with flashing red / blue, fuel, car wash, speed cameras, events), coloured by the marker colour; the waypoint is a pin; far markers sit on the rim.
+
+
 ## 0.70.0
 - Midnight Club radar: our own round radar drawn from the road graph replaces the game's. It turns with our camera (snap look included), rides its own G-force spring, zooms out with speed, shows the mod's blips (clamped to the rim when far), the waypoint and the GPS route (A* on the road graph, in purple), north marker and the road name above it. Display > Midnight Club radar switches back to the game's radar, which then also turns with our camera.
 - Cockpit camera eye height adjustable (Camera > Cockpit camera height), default 8 cm higher than before.

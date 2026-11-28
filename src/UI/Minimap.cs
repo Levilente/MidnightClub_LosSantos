@@ -52,7 +52,8 @@ namespace MidnightClub.UI
         // its own G-force spring, zooms out with speed, shows the mod's blips and the GPS route (A* on the road graph).
         private static float camYawS, zoomS = 180f;
         private static System.Collections.Generic.List<Vector3> route; private static Vector3 routeTo; private static int routeAt; private static volatile bool routeBusy;
-        private static System.Collections.Generic.List<KeyValuePair<Vector3, Color>> blips = new System.Collections.Generic.List<KeyValuePair<Vector3, Color>>(); private static int blipsAt;
+        private sealed class RB { public Vector3 P; public Color C; public string Icon; public bool Pin, Police; public float Size; }
+        private static System.Collections.Generic.List<RB> blips = new System.Collections.Generic.List<RB>(); private static int blipsAt;
         private static Vector3 gpsTarget; private static bool gpsOn;
 
         public static void Draw()
@@ -162,11 +163,15 @@ namespace MidnightClub.UI
             if (Game.GameTime - blipsAt > 500) { blipsAt = Game.GameTime; CollectBlips(); }
             foreach (var bl in blips)
             {
-                var p = map(bl.Key.X, bl.Key.Y); float d = (float)Math.Sqrt(p.X * p.X + p.Y * p.Y), lim = rPx * 0.9f;
+                var p = map(bl.P.X, bl.P.Y); float d = (float)Math.Sqrt(p.X * p.X + p.Y * p.Y), lim = rPx * 0.88f;
                 bool edge = d > lim; if (edge) { p = new PointF(p.X / d * lim, p.Y / d * lim); }
-                float s = edge ? 7f : 9f;
-                Textures.DrawRotPhys("mm_dot", pcx + p.X / sw, pcy + p.Y / 720f, s + 3f, s + 3f, 0f, Color.FromArgb(200, 10, 10, 16));
-                Textures.DrawRotPhys("mm_dot", pcx + p.X / sw, pcy + p.Y / 720f, s, s, 0f, bl.Value);
+                float bx = pcx + p.X / sw, by = pcy + p.Y / 720f, s = bl.Size * (edge ? 0.8f : 1f);
+                if (bl.Pin) { Textures.DrawRotPhys("mm_pin", bx, by - s * 0.45f / 720f, s * 1.25f, s * 1.25f, 0f, bl.C); continue; }
+                Color c = bl.C;
+                if (bl.Police) c = (Game.GameTime / 250) % 2 == 0 ? Color.FromArgb(255, 248, 72, 94) : Color.FromArgb(255, 56, 120, 248);
+                Textures.DrawRotPhys("mm_dot", bx, by, s + 3f, s + 3f, 0f, Color.FromArgb(220, 8, 8, 14));          // dark rim
+                Textures.DrawRotPhys("mm_dot", bx, by, s, s, 0f, edge ? Color.FromArgb(200, c.R, c.G, c.B) : c);
+                if (bl.Icon != null) Textures.DrawRotPhys(bl.Icon, bx, by, s * 0.62f, s * 0.62f, 0f, Color.FromArgb(255, 14, 14, 20));
             }
             // you: the arrow points where the car points, relative to the camera
             float carH = car != null ? car.Heading : ped.Heading, rel = camYawS - carH;
@@ -178,8 +183,8 @@ namespace MidnightClub.UI
 
         private static void CollectBlips()
         {
-            var l = new System.Collections.Generic.List<KeyValuePair<Vector3, Color>>();
-            gpsOn = false;
+            var l = new System.Collections.Generic.List<RB>();
+            bool gps = false; Vector3 tgt = gpsTarget;
             try
             {
                 foreach (var b in World.GetAllBlips())
@@ -189,13 +194,43 @@ namespace MidnightClub.UI
                     if (s == BlipSprite.Player || s == BlipSprite.North) continue;
                     if (b.Alpha < 30 || b.DisplayType == BlipDisplayType.NoDisplay) continue;
                     var pos = b.Position;
-                    if (s == BlipSprite.Waypoint) { gpsTarget = pos; gpsOn = true; l.Add(new KeyValuePair<Vector3, Color>(pos, Color.FromArgb(255, 250, 204, 21))); continue; }
-                    if (b.ShowRoute && !gpsOn) { gpsTarget = pos; gpsOn = true; }
-                    l.Add(new KeyValuePair<Vector3, Color>(pos, BlipColour(b.Color)));
+                    if (s == BlipSprite.Waypoint) { tgt = pos; gps = true; l.Add(new RB { P = pos, C = Color.FromArgb(255, 250, 204, 21), Pin = true, Size = 16f }); continue; }
+                    if (b.ShowRoute && !gps) { tgt = pos; gps = true; }
+                    var rb = new RB { P = pos, C = BlipColour(b.Color), Icon = IconOf(s), Size = 15f };
+                    if (s == BlipSprite.PoliceCar || s == BlipSprite.PoliceOfficer || s == BlipSprite.PoliceHelicopterAnimated) { rb.Police = true; rb.Size = 12f; }
+                    if (rb.Icon == null) rb.Size = 9f;                       // plain markers stay small
+                    l.Add(rb);
                 }
             }
             catch { }
+            gpsTarget = tgt; gpsOn = gps;
+            l.Sort((a, c) => (a.Icon == null ? 0 : 1).CompareTo(c.Icon == null ? 0 : 1));   // icons on top of plain dots
             blips = l;
+        }
+
+        /// <summary>Our icon for each kind of map marker the mod uses.</summary>
+        private static string IconOf(BlipSprite s)
+        {
+            switch (s)
+            {
+                case BlipSprite.RaceCar: case BlipSprite.RaceBike: case BlipSprite.RaceFinish: case BlipSprite.OffRoadRaceFinish: return "li_flag";
+                case BlipSprite.Stopwatch: return "li_timer";
+                case BlipSprite.Garage: return "li_warehouse";
+                case BlipSprite.GarageForSale: return "li_circle-dollar-sign";
+                case BlipSprite.CarShowroom: case BlipSprite.SimeonCarShowroom: case BlipSprite.LuxuryAutos: return "li_store";
+                case BlipSprite.LosSantosCustoms: case BlipSprite.Bennys: return "li_wrench";
+                case BlipSprite.LSCarMeet: return "li_users";
+                case BlipSprite.CarMeetOrganizer: return "li_martini";
+                case BlipSprite.PersonalVehicleCar: case BlipSprite.SportsCar: case BlipSprite.RetroSportsCar: return "li_car-front";
+                case BlipSprite.Motorcycle: return "li_bike";
+                case BlipSprite.PoliceCar: case BlipSprite.PoliceOfficer: case BlipSprite.PoliceHelicopterAnimated: case BlipSprite.PoliceStation: return "li_siren";
+                case BlipSprite.JerryCan: return "li_fuel";
+                case BlipSprite.CarWash: return "li_sparkles";
+                case BlipSprite.Camera: return "li_camera";
+                case BlipSprite.SteeringWheel: return "li_disc-3";
+                case BlipSprite.Random: return "li_sparkles";
+                default: return null;
+            }
         }
 
         private static Color BlipColour(BlipColor c)
