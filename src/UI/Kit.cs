@@ -234,7 +234,7 @@ namespace MidnightClub.UI
                     case Control.FrontendAccept: case Control.Jump: return "PA";
                     case Control.FrontendCancel: return "PB";
                     case Control.FrontendX: return "PX";
-                    case Control.FrontendY: return "PY";
+                    case Control.FrontendY: case Control.VehicleExit: return "PY";
                     case Control.FrontendLb: return "PLB";
                     case Control.FrontendRb: case Control.VehicleHandbrake: return "PRB";
                     case Control.FrontendLt: case Control.VehicleBrake: return "PLT";
@@ -250,6 +250,7 @@ namespace MidnightClub.UI
                 }
             }
             if (!pad && c == Control.FrontendRs) return "R";
+            if (!pad && c == Control.VehicleExit) return "H";          // the headlight flash
             try
             {
                 string s = Function.Call<string>(Hash.GET_CONTROL_INSTRUCTIONAL_BUTTONS_STRING, 2, (int)c, true);

@@ -90,6 +90,7 @@ namespace MidnightClub
                 new Gameplay.Auction(saves, money, stack);
                 EventBus.Subscribe<MidnightTickEvent>(e => Gameplay.Radio.Tick(cfg));
                 EventBus.Subscribe<MidnightTickEvent>(e => UI.Minimap.Tick());
+                EventBus.Subscribe<MidnightTickEvent>(e => { try { Gameplay.HeadlightFlash.Tick(); } catch { } });
                 EventBus.Subscribe<MidnightTickEvent>(e => { try { var pc = Game.Player.Character; if (pc.IsInVehicle()) WorldSim.TrafficAwareness.Tick(pc.CurrentVehicle); } catch { } });
                 new Career.Story(saves, money) { stack = stack };
                 EventBus.Subscribe<MidnightTickEvent>(e =>

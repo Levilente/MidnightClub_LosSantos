@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.71.1
+- Midnight Club challenge: Y / Triangle (keyboard H) flashes the high beams three times quickly; races, outrun battles and car meets start with the flash. Getting out of the car: hold Y / Triangle (keyboard F).
+
+
 ## 0.71.0
 - Racers: Midnight Club's own racing driver replaces GTA's for opponents with the native physics. It drives a race line (A* roads between the checkpoints, smoothed, every 3 m), corner speeds from each corner's radius and its usable grip (difficulty: about 0.8 g easy to 1.04 g on the hardest, medium ~0.9 g), braking points from a backward pass, pure-pursuit steering with counter-steer in slides, overtakes around cars in its way, backs out when stuck. Racers now run traction control without stability-control cuts.
 - Traffic: its steering is rate-limited and smoothed (GTA's AI sawed at the wheel for GTA's own tyres); cars you cut up brake hard or swerve away with the horn, cars you close on from behind at speed move over.

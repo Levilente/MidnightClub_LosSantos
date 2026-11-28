@@ -193,8 +193,8 @@ namespace MidnightClub.Racing
             if (nearby == null || stack.IsOpen) return;
             var car = vehicles.Current;
             if (car == null || !car.Exists() || car.Speed > 3f) return;
-            UI.Kit.Interact(Control.Context, nearby.Name, "Race");
-            if (UI.Input.JustPressed(Control.Context)) stack.Open(RaceMenu(nearby, null));
+            UI.Kit.Interact(Gameplay.HeadlightFlash.Prompt, "Flash to race  ·  " + nearby.Name, "Race");
+            if (Gameplay.HeadlightFlash.JustFlashed) stack.Open(RaceMenu(nearby, null));
         }
 
         // ------------------------------------------------------------------ menus

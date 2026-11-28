@@ -15,7 +15,7 @@ using MidnightClub.Vehicles;
 namespace MidnightClub.Explore
 {
     /// <summary>Outrun battles (Tokyo Xtreme Racer style): street racers cruise the city at night (purple blips).
-    /// Get right behind one and flash your headlights (H / D-pad) to challenge them. Both drivers have a spirit
+    /// Get right behind one and flash your headlights (Y / Triangle, keyboard H) to challenge them. Both drivers have a spirit
     /// bar; whoever is behind drains it, faster the bigger the gap. Empty their bar (or pull 350 m ahead) to win.</summary>
     public sealed class Outrun
     {
@@ -50,8 +50,8 @@ namespace MidnightClub.Explore
                 var rel = c.Car.Position - car.Position; float d = rel.Length();
                 if (d > 28f || d < 4f) continue;
                 if (Vector3.Dot(Vector3.Normalize(rel), car.ForwardVector) < 0.8f || Vector3.Dot(c.Car.ForwardVector, car.ForwardVector) < 0.7f) continue;
-                Screen("FLASH YOUR LIGHTS TO CHALLENGE  " + c.Name.ToUpperInvariant());
-                if (UI.Input.JustPressed(Control.VehicleHeadlight)) { Start(c); return; }
+                Screen("FLASH YOUR LIGHTS (Y / TRIANGLE / H) TO CHALLENGE  " + c.Name.ToUpperInvariant());
+                if (Gameplay.HeadlightFlash.JustFlashed) { Start(c); return; }
             }
         }
 

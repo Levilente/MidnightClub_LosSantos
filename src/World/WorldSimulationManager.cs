@@ -222,8 +222,8 @@ namespace MidnightClub.WorldSim
         {
             if (activeMeet == null || Busy) return;
             if (car.Position.DistanceTo(activeMeet.Pos) > 22f || car.Speed > 2f) return;
-            UI.Kit.Interact(Control.Context, activeMeet.Name, "Car meet");
-            if (UI.Input.JustPressed(Control.Context)) stack.Open(MeetMenu(activeMeet));
+            UI.Kit.Interact(Gameplay.HeadlightFlash.Prompt, "Flash to join  ·  " + activeMeet.Name, "Car meet");
+            if (Gameplay.HeadlightFlash.JustFlashed) stack.Open(MeetMenu(activeMeet));
         }
 
         private Menu MeetMenu(MeetSpot s)
