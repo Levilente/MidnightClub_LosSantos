@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.71.0
+- Racers: Midnight Club's own racing driver replaces GTA's for opponents with the native physics. It drives a race line (A* roads between the checkpoints, smoothed, every 3 m), corner speeds from each corner's radius and its usable grip (difficulty: about 0.8 g easy to 1.04 g on the hardest, medium ~0.9 g), braking points from a backward pass, pure-pursuit steering with counter-steer in slides, overtakes around cars in its way, backs out when stuck. Racers now run traction control without stability-control cuts.
+- Traffic: its steering is rate-limited and smoothed (GTA's AI sawed at the wheel for GTA's own tyres); cars you cut up brake hard or swerve away with the horn, cars you close on from behind at speed move over.
+
+
 ## 0.70.3
 - Radar: roads smoothed (Chaikin curves, 0.6 m simplification), drawn with an anti-aliased soft-edged line texture of their own and round joints only on real corners; far fewer sprites per frame, which also brings back the boost gauge and ability bar fills (the old radar used up the shared texture draws). North badge: small, black with a white N.
 - HUD G-forces in the right directions: turning right throws the elements left; rising off a jump pushes them down, landing / dropping lifts them; accelerating zooms the speedometer and radar in, braking shrinks them.

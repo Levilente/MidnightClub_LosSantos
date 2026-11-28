@@ -159,10 +159,36 @@ namespace MidnightClub.Racing
         }
 
         // ------------------------------------------------------------------ per frame
+        // our own racing drivers (built once the race line is ready; GTA's AI drives until then)
+        private RacingLine raceLine; private volatile bool lineBusy; private readonly Dictionary<Racer, AiDriver> drivers = new Dictionary<Racer, AiDriver>();
+        private readonly List<Vehicle> aiOthers = new List<Vehicle>(); private int othersAt;
+        private void EnsureLine()
+        {
+            if (raceLine != null || lineBusy || Cps == null || Cps.Count == 0) return;
+            lineBusy = true; var start = Def.Start; var cps = new List<Vector3>(Cps);
+            System.Threading.ThreadPool.QueueUserWorkItem(_ =>
+            {
+                try { if (RoadGraph.EnsureLoaded()) raceLine = RacingLine.Build(start, cps); }
+                catch (Exception ex) { Core.Log.Error("Race line", ex); }
+                finally { lineBusy = false; }
+            });
+        }
+        private bool OwnDriver(Racer r) { return raceLine != null && !r.IsPlayer && !r.IsCrew && Physics.SimWorld.Available && Core.Config.Current.NativePhysics; }
+        private AiDriver DriverOf(Racer r)
+        {
+            AiDriver d; if (drivers.TryGetValue(r, out d)) return d;
+            // usable grip from the difficulty (medium ~0.9 g on road tyres), a little spread per driver
+            float k = (Core.Config.Current.AiSkill - 0.84f) / 0.31f, g = (0.8f + 0.24f * k) * Math.Max(0.94f, Math.Min(1.06f, r.Skill / Core.Config.Current.AiSkill));
+            d = new AiDriver(raceLine, g, g * 0.95f); drivers[r] = d;
+            try { Function.Call(Hash.CLEAR_PED_TASKS, r.Ped); Function.Call(Hash.SET_BLOCKING_OF_NON_TEMPORARY_EVENTS, r.Ped, true); } catch { }
+            return d;
+        }
+
         public void Tick()
         {
             if (Done) return;
             int now = Game.GameTime;
+            EnsureLine();
             if (!Running && IntroEnd > 0)
             {
                 if (now < IntroEnd && !(now - (IntroEnd - 4600) > 600 && (UI.Input.JustPressed(Control.FrontendAccept) || UI.Input.JustPressed(Control.VehicleAccelerate)))) { Intro(now); return; }
@@ -211,10 +237,16 @@ namespace MidnightClub.Racing
             // opponents
             foreach (var r in Racers)
             {
+                if (!r.IsPlayer && (r.Finished || r.Out) && drivers.ContainsKey(r)) { drivers.Remove(r); Physics.SimWorld.Release(r.Car); }
                 if (r.IsPlayer || r.Finished || r.Out || r.Car == null || !r.Car.Exists() || r.Ped == null || !r.Ped.Exists()) continue;
                 bool ctrl = !(r.IsCrew && r.Role != "Drafter");
                 if (AiPassed(r)) { Advance(r, now); if (!r.Finished && ctrl) Task(r); }
                 else if (ctrl && (now - r.LastTask > 4000 || (r.Car.Position.DistanceTo(Cps[r.Cp]) < 55f) != r.NearMode)) Task(r);
+                if (OwnDriver(r))
+                {
+                    if (now - othersAt > 300) { othersAt = now; aiOthers.Clear(); try { aiOthers.AddRange(World.GetNearbyVehicles(p.Car != null && p.Car.Exists() ? p.Car.Position : r.Car.Position, 250f)); } catch { } }
+                    DriverOf(r).Drive(r.Car, aiOthers, Running);
+                }
                 if (r.IsCrew) CrewTick(r, now); else CatchUp(r);
                 Unstick(r, now);
             }
@@ -254,7 +286,7 @@ namespace MidnightClub.Racing
                 r.Finished = true; r.FinishTime = now - StartTime; r.Cp = Cps.Count;
                 r.Progress = 1e9f - Racers.Count(x => x.Finished);
                 if (r.IsPlayer) { Function.Call(Hash.PLAY_SOUND_FRONTEND, -1, "FIRST_PLACE", "HUD_MINI_GAME_SOUNDSET", true); ClearCheckpoint(); }
-                else if (r.Ped != null && r.Ped.Exists()) r.Ped.Task.CruiseWithVehicle(r.Car, 15f, VehicleDrivingFlags.DrivingModeStopForVehicles);
+                else if (r.Ped != null && r.Ped.Exists()) { Physics.SimWorld.Release(r.Car); r.Ped.Task.CruiseWithVehicle(r.Car, 15f, VehicleDrivingFlags.DrivingModeStopForVehicles); }
                 return;
             }
             if (r.IsPlayer) ShowCheckpoint();
@@ -282,6 +314,7 @@ namespace MidnightClub.Racing
         private void Task(Racer r)
         {
             r.LastTask = Game.GameTime;
+            if (OwnDriver(r)) { DriverOf(r); return; }   // our racing driver has the wheel
             int i = Math.Min(r.Cp, Cps.Count - 1);
             var target = Cps[i];
             bool near = r.Car.Position.DistanceTo(target) < 55f;
@@ -870,7 +903,7 @@ namespace MidnightClub.Racing
         // ------------------------------------------------------------------ cleanup
         public void Cleanup()
         {
-            foreach (var r in Racers) try { if (r.Car != null) Physics.SimWorld.Rivals.Remove(r.Car.Handle); } catch { }
+            foreach (var r in Racers) try { if (r.Car != null) { Physics.SimWorld.Rivals.Remove(r.Car.Handle); if (!r.IsPlayer) Physics.SimWorld.Release(r.Car); } } catch { }
             foreach (var pr in pillarProps) try { if (pr.Exists()) pr.Delete(); } catch { }
             pillarProps.Clear();
             if (Rival != null) Rival.Delete();

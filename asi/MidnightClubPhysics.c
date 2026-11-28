@@ -255,6 +255,7 @@ __declspec(dllexport) int MCP_VehState(u64 veh, float *o, int n)
     if (n > 100) n = 100; memcpy(o, s, (size_t)n * 4); return n;
 }
 __declspec(dllexport) void MCP_VehDrive(u64 veh, int own, int sel, float thr, float brk, float clutch) { Veh *v = findVeh(veh); if (v) { if (own && (!v->pedOwn || v->sel < 5) && sel >= 5) v->gM = 1; v->pedOwn = own; v->sel = sel; v->pThr = thr; v->pBrk = brk; v->pClutch = clutch; } }
+__declspec(dllexport) void MCP_VehSteer(u64 veh, int own, float angle) { Veh *v = findVeh(veh); if (v) { v->steerOwn = own; v->pSteer = angle; } }
 __declspec(dllexport) void MCP_VehShift(u64 veh, int dir) { Veh *v = findVeh(veh); if (v) InterlockedExchange(&v->shiftReq, dir); }
 __declspec(dllexport) void MCP_VehTyresNew(u64 veh) { Veh *v = findVeh(veh); if (v) for (int i = 0; i < MAXW; i++) v->ws[i].wear = 0; }
 __declspec(dllexport) int MCP_AxisFallbacks(void) { return axisFallback; }

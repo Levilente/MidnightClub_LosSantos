@@ -112,6 +112,11 @@ namespace MidnightClub.Physics
         [DllImport("MidnightClubPhysics.asi", CallingConvention = CallingConvention.Cdecl)] private static extern void MCP_VehDrive(long veh, int own, int sel, float thr, float brk, float clutch);
         /// <summary>sel: 0 P, 1 R, 2 N, 3 D, 4 S (automatic selector), 5 manual R-N-1-2-3, 6 manual that needs the clutch to shift cleanly</summary>
         public static void Drive(Vehicle car, int sel, float thr, float brk, float clutch) { try { if (Available && car != null && car.Exists()) MCP_VehDrive(car.MemoryAddress.ToInt64(), 1, sel, thr, brk, clutch); } catch { } }
+        [DllImport("MidnightClubPhysics.asi", CallingConvention = CallingConvention.Cdecl)] private static extern void MCP_VehSteer(long veh, int own, float angle);
+        /// <summary>Our racing driver steers this car (angle in rad, + = left).</summary>
+        public static void Steer(Vehicle car, float angle) { try { if (Available && car != null && car.Exists()) MCP_VehSteer(car.MemoryAddress.ToInt64(), 1, angle); } catch { } }
+        /// <summary>Hands a car back to GTA's own driving (pedals and steering).</summary>
+        public static void Release(Vehicle car) { try { if (Available && car != null && car.Exists()) { long a = car.MemoryAddress.ToInt64(); MCP_VehSteer(a, 0, 0f); MCP_VehDrive(a, 0, 3, 0f, 0f, 0f); } } catch { } }
         /// <summary>The player's car's real gearbox type: 1 manual, 2 torque-converter automatic, 3 dual clutch, 4 sequential, 5 automated manual, 6 CVT, 7 single speed</summary>
         public static int PlayerBox = 2;
         public static void Shift(Vehicle car, int dir) { try { if (Available && car != null && car.Exists()) MCP_VehShift(car.MemoryAddress.ToInt64(), dir); } catch { } }
@@ -277,7 +282,7 @@ namespace MidnightClub.Physics
             float wet = 1f - t.WetLoss * Math.Max(0f, Math.Min(1f, WorldSim.Weather.Wetness));
             int tcs, abs, esc;
             if (player) { tcs = cfg.TcsLevel; abs = cfg.AbsLevel; esc = cfg.EscLevel; }
-            else if (rival) { tcs = 7; abs = 9; esc = 7; }
+            else if (rival) { tcs = 6; abs = 9; esc = 0; }   // racers drive on the limit: traction control, no stability cuts
             else { abs = s.Year >= 1992 ? 8 : 0; tcs = s.Year >= 2006 ? 7 : 0; esc = s.Year >= 2008 ? 7 : 0; }
             if (s.Bike) { esc = 0; tcs = player ? tcs : Math.Min(tcs, 5); }
             float pw = PowerOf(car);

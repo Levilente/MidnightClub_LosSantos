@@ -73,7 +73,7 @@ typedef struct
     double sErr, sMag; LONG sN; int strutOk, strutBad; float M[12]; int Mok; float bodyMass;
     LONG steps, own;
     int gOwn; float shT, sinceShift, cvtR; volatile LONG shiftReq;
-    int sel, pedOwn, revReq, gM; float pThr, pBrk, thrAvg, pClutch;   /* ...; manual position (-1 R, 0 N, 1..), clutch pedal */   /* selector (P R N D S), the player's own pedals, manual reverse */   /* own gearbox: gear, shift timer, time since the last shift, CVT ratio, requested manual shift */
+    int sel, pedOwn, revReq, gM, steerOwn; float pThr, pBrk, thrAvg, pClutch, pSteer, steerF;   /* ...; our racing driver steers (angle, rad, + left); smoothed AI steering */   /* ...; manual position (-1 R, 0 N, 1..), clutch pedal */   /* selector (P R N D S), the player's own pedals, manual reverse */   /* own gearbox: gear, shift timer, time since the last shift, CVT ratio, requested manual shift */
     float iGta[3], iTgt[3], iInv[3];
     float fwdZ, vxPrev, resX, comp; int resOk;   /* hidden resistance: GTA's own drag / limiter force along the heading, measured and cancelled */
     int clampN[2]; float tLearn[2];   /* where GTA's wheel really stops: its compression held bit-exact step after step above the ride height */   /* body inertia GTA uses / our target (roll, pitch, yaw), per principal axis the factor on our torques */
@@ -554,6 +554,13 @@ static void vehStep(Veh *v, u64 *wp, int nw, float dt)
     int gear = *(short *)(veh + 0x882);
     float clutch = *(float *)(veh + 0x8D4);
     float steer = *(float *)(veh + 0x9DC);
+    if (v->steerOwn) { steer = v->pSteer; hand = 0; *(float *)(veh + 0x9DC) = steer; }   /* our racing driver */
+    else if (!v->pedOwn && p->bike < 0.5f)
+    {   /* GTA's traffic AI saws at the wheel (it steers for GTA's own tyres): rate-limit and smooth its steering */
+        float mx = 1.6f * dt; if (!(v->steerF == v->steerF)) v->steerF = steer;
+        float d = steer - v->steerF; if (d > mx) d = mx; if (d < -mx) d = -mx;
+        v->steerF += d * 0.6f; steer = v->steerF; *(float *)(veh + 0x9DC) = steer;
+    }
     if (v->pedOwn && p->ownBox > 0.5f) { thr = v->pThr; brk = v->pBrk; }                              /* the player's pedals, read by the script (no GTA reverse logic) */
     if (p->parked > 0.5f) { thr = 0; brk = 1; hand = 1; }
     int ng = (int)p->gears; if (ng < 1) ng = 1; if (ng > 11) ng = 11;
