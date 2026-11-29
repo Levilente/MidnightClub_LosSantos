@@ -109,11 +109,10 @@ namespace MidnightClub.Workshops
 
         private void RestoreSnapshot()
         {
-            car.Mods.WheelType = instWheelType;
-            foreach (var kv in instMods) if (Function.Call<int>(Hash.GET_VEHICLE_MOD, car, kv.Key) != kv.Value) Function.Call(Hash.SET_VEHICLE_MOD, car, kv.Key, kv.Value, kv.Key == 23 && rec.LetteredTyres);
-            foreach (int t in new[] { 18, 20, 22 }) Function.Call(Hash.TOGGLE_VEHICLE_MOD, car, t, instToggles.Contains(t));
-            Function.Call(Hash.SET_VEHICLE_WINDOW_TINT, car, instTint);
-            Function.Call(Hash.SET_DRIFT_TYRES, car, false);
+            if (car.Mods.WheelType != instWheelType) car.Mods.WheelType = instWheelType;
+            foreach (var kv in instMods) if (Function.Call<int>(Hash.GET_VEHICLE_MOD, car, kv.Key) != kv.Value && (kv.Value < 0 || kv.Value < Function.Call<int>(Hash.GET_NUM_VEHICLE_MODS, car, kv.Key))) Function.Call(Hash.SET_VEHICLE_MOD, car, kv.Key, kv.Value, (kv.Key == 23 || kv.Key == 24) && rec.LetteredTyres);
+            foreach (int t in new[] { 18, 20, 22 }) if (Function.Call<bool>(Hash.IS_TOGGLE_MOD_ON, car, t) != instToggles.Contains(t)) Function.Call(Hash.TOGGLE_VEHICLE_MOD, car, t, instToggles.Contains(t));
+            if (!Bike) { Function.Call(Hash.SET_VEHICLE_WINDOW_TINT, car, instTint); Function.Call(Hash.SET_DRIFT_TYRES, car, false); }   // motorcycles: no windows, no GTA drift tyres
             pvCompound = pvEcu = pvNos = -1;
         }
 
@@ -123,6 +122,14 @@ namespace MidnightClub.Workshops
 
         private void BuildTabs()
         {
+            // a motorcycle can't use car-only parts: anything bought before this fix is taken off and paid back
+            if (Bike && rec != null && rec.Parts != null)
+                foreach (var p in Setup.Parts.Where(x => Setup.CarOnly.Contains(x.Id) && rec.Parts.Contains(x.Id)).ToList())
+                {
+                    rec.Parts.Remove(p.Id);
+                    money.Earn(p.Price, 0, "workshop", "Refund: " + p.Name + " doesn't fit a motorcycle (" + Title() + ")", "bikerefund:" + rec.Id + ":" + p.Id + ":" + DateTime.UtcNow.Ticks);
+                    UI.Toast.Post("~g~Refunded~s~ " + p.Name + ": $" + p.Price.ToString("N0") + " (motorcycles can't take it).");
+                }
             tabs = new[] { ProBuilds(), Cosmetics(), Body(), Performance(), Wheels(), Interior(), TuningTab() };
             for (int i = 0; i < tabs.Length; i++) { tabs[i].Tab = i; tabs[i].OnBack = () => done = true; }
         }
@@ -182,6 +189,7 @@ namespace MidnightClub.Workshops
         private Menu Interior()
         {
             var m = new Menu("Interior", Title());
+            if (Bike) { m.OnOpen = () => { focus = "side"; curTab = 5; }; m.Add(new MenuItem("Motorcycles have no interior") { Enabled = false }); return m; }
             m.OnOpen = () => { focus = "interior"; curTab = 5; };
             var names = new Dictionary<int, string> { { 27, "Trim" }, { 28, "Ornaments" }, { 29, "Dashboard" }, { 30, "Dials" }, { 31, "Door speakers" }, { 32, "Seats" }, { 33, "Steering wheel" }, { 34, "Shifter" }, { 35, "Plaques" }, { 36, "Speakers" }, { 37, "Trunk" } };
             foreach (var kv in names)
@@ -216,6 +224,7 @@ namespace MidnightClub.Workshops
                 case "Off-road": l.Add(new Build { Name = "Overland Build", Desc = "Off-road wheels, engine 2, brakes 2, stock-height suspension for travel.", Engine = 2, Brakes = 2, Gearbox = 1, Wheels = VehicleWheelType.Offroad }); break;
                 case "Lowrider": l.Add(new Build { Name = "Lowrider Build", Desc = "Lowrider wheels, lowered suspension, xenons, limo tint.", Susp = 4, Xenon = true, Tint = 5, Wheels = VehicleWheelType.Lowrider }); break;
             }
+            if (Bike) foreach (var b in l) { b.Wheels = null; b.Tint = -1; if (b.Compound == 4) b.Compound = 1; }   // motorcycles: bike wheels, no windows, no drift compound
             return l;
         }
 
@@ -305,15 +314,15 @@ namespace MidnightClub.Workshops
                 c.Add(new MenuItem("ECU tune", () => menus.Push(Ecu())) { Value = () => rec.EcuLevel == 0 ? "Stock" : "Stage " + rec.EcuLevel, Description = () => "Remapped engine management: about +3% torque per stage on a naturally aspirated engine, +7% and more boost per stage on a turbo or supercharged one." });
                 for (int st = 1; st <= 3; st++) c.Add(InductionItem("turbo", st));
                 for (int st = 1; st <= 3; st++) c.Add(InductionItem("sc", st));
-                c.Add(PartItem("als"));
+                AddP(c, "als");
                 c.Add(new MenuItem("Nitrous kit", () => menus.Push(Nitrous())) { Value = () => rec.NosLevel == 0 ? "None" : "Stage " + rec.NosLevel, Description = () => "Hold Shift (keyboard) or RB / R1 (controller) to fire. Bigger stages: more power, longer burn, faster refill." });
             }))) { Value = () => lv(new[] { "intake", "fuel", "ign", "exh", "cam", "valves", "disp", "pistons", "ic", "oil", "fly" }), Description = () => "Intake, fuel, ignition, exhaust, cams, valves, displacement, pistons, intercooler, oil cooling, flywheel, ECU, turbo / supercharger, anti-lag and nitrous." });
             m.Add(new MenuItem("Platform & handling", () => menus.Push(PerfCat("Platform & handling", "side", c =>
             {
                 c.Add(Tree("Brakes", 12, 0.03, "side", "brakes"));
                 c.Add(Tree("Springs & dampers", 15, 0.03, "side", "springs"));
-                c.Add(PartItem("driftsusp")); c.Add(PartItem("offroadsusp")); c.Add(PartItem("airride"));
-                c.Add(PartItem("arb"));
+                AddP(c, "driftsusp"); AddP(c, "offroadsusp"); AddP(c, "airride");
+                AddP(c, "arb");
                 c.Add(PathItem("Weight reduction", "weight"));
             }))) { Value = () => GtaLevel(12), Description = () => "Brakes, springs and dampers, anti-roll bars and weight reduction." });
             m.Add(new MenuItem("Drivetrain", () => menus.Push(PerfCat("Drivetrain", "default", c =>
@@ -321,13 +330,13 @@ namespace MidnightClub.Workshops
                 c.Add(PathItem("Clutch", "clutch"));
                 c.Add(Tree("Transmission", 13, 0.045, "default", "gearbox", "gearbox2"));
                 c.Add(PathItem("Driveline", "driveline"));
-                c.Add(PartItem("diff"));
+                AddP(c, "diff");
             }))) { Value = () => lv(new[] { "clutch", "driveline" }), Description = () => "Clutch, transmission, driveline and differential." });
-            m.Add(new MenuItem("Aero", () => menus.Push(PerfCat("Aero", "rear", c => { c.Add(PartItem("aero")); }))) { Value = () => Setup.Has(rec, "aero") ? "Race" : "Stock", Description = () => "Adjustable splitter and wing (the cosmetic spoilers are in Body)." });
+            if (!Bike) m.Add(new MenuItem("Aero", () => menus.Push(PerfCat("Aero", "rear", c => { AddP(c, "aero"); }))) { Value = () => Setup.Has(rec, "aero") ? "Race" : "Stock", Description = () => "Adjustable splitter and wing (the cosmetic spoilers are in Body)." });
             m.Add(new MenuItem("Conversion", () => menus.Push(PerfCat("Conversion", "front", c =>
             {
                 c.Add(new MenuItem("Engine swap", () => menus.Push(EngineSwap())) { Value = () => SwapName(rec.EngineSound), Description = () => "Swap in a different engine: new sound and more power. Preview revs it in the bay before you buy." });
-                c.Add(PartItem("awd")); c.Add(PartItem("rwd"));
+                AddP(c, "awd"); AddP(c, "rwd");
             }))) { Value = () => Setup.Has(rec, "awd") ? "AWD" : Setup.Has(rec, "rwd") ? "RWD" : "", Description = () => "Engine swaps and drivetrain swaps." });
             return m;
         }
@@ -474,8 +483,12 @@ namespace MidnightClub.Workshops
         }
 
         /// <summary>A race part as a buyable row (used inside the performance categories).</summary>
+        private void AddP(Menu m, string id) { var it = PartItem(id); if (it != null) m.Add(it); }
+        private bool Bike { get { return car != null && car.Exists() && (car.Model.IsBike || car.Model.IsQuadBike); } }
+
         private MenuItem PartItem(string id)
         {
+            if (Bike && Setup.CarOnly.Contains(id)) return null;
             if (rec.Parts == null) rec.Parts = new List<string>();
             var p = Setup.Parts.First(x => x.Id == id);
             long price = Disc(PricingEngine.Round(p.Price + bp * 0.015), 3);
@@ -663,10 +676,10 @@ namespace MidnightClub.Workshops
                     r.Add(new MenuItem(WheelTypeName(type), () => menus.Push(WheelList(type))) { Value = () => car.Mods.WheelType == type ? "~g~CURRENT" : "" });
                 }
                 menus.Push(r);
-            }) { Value = () => WheelTypeName(car.Mods.WheelType), Description = () => "Every rim style the car takes, by category (the online ones too). GTA fits one style on all four wheels." });
-            m.Add(new MenuItem("Tyre & rim size", () => menus.Push(TyreSizes())) { Value = () => SizeLabel(true) + (SizeLabel(true) != SizeLabel(false) ? "  ·  " + SizeLabel(false) : ""),
+            }) { Value = () => WheelTypeName(car.Mods.WheelType), Description = () => Bike ? "Rim styles for motorcycles: front and rear get the same wheel." : "Every rim style the car takes, by category (the online ones too). GTA fits one style on all four wheels." });
+            if (!Bike) m.Add(new MenuItem("Tyre & rim size", () => menus.Push(TyreSizes())) { Value = () => SizeLabel(true) + (SizeLabel(true) != SizeLabel(false) ? "  ·  " + SizeLabel(false) : ""),
                 Description = () => "Rim diameter, tyre width and profile per axle. Real: the rolling radius, the gearing, the grip and the tyre's stiffness change with it, and so does the look." });
-            m.Add(new MenuItem("Adjust fitment", () => menus.Push(Fitment())) { Value = () => Setup.CanCamber(rec) || Setup.CanSpace(rec) ? "" : "Spacers / coilovers",
+            if (!Bike) m.Add(new MenuItem("Adjust fitment", () => menus.Push(Fitment())) { Value = () => Setup.CanCamber(rec) || Setup.CanSpace(rec) ? "" : "Spacers / coilovers",
                 Description = () => "Camber (with the race coilovers) and wheel spacers (buy them here), per axle. Real: they change the grip, the roll and the load transfer." });
             m.Add(new MenuItem("Tyre compound", () => menus.Push(Compounds())) { Value = () => FitmentManager.CompoundNames[rec.TyreCompound] });
             m.Add(new MenuItem("Lettered sidewalls", () =>
@@ -674,8 +687,7 @@ namespace MidnightClub.Workshops
                 bool on = !rec.LetteredTyres;
                 if (on && !Pay(750, "lettered sidewalls")) return;
                 rec.LetteredTyres = on;
-                int idx = Function.Call<int>(Hash.GET_VEHICLE_MOD, car, 23);
-                Function.Call(Hash.SET_VEHICLE_MOD, car, 23, idx, on);
+                SetWheels(Function.Call<int>(Hash.GET_VEHICLE_MOD, car, 23));
                 Bought(on ? "Lettered sidewalls" : "Plain sidewalls", on ? 750 : 0);
             }) { Value = () => rec.LetteredTyres ? "~g~FITTED" : "$750", Description = () => "Custom tyres with lettered / styled sidewalls (look depends on the wheel). Select again to remove (free)." });
             m.Add(Toggle("Tyre smoke", 20, Disc(1000, 4)));
@@ -725,7 +737,7 @@ namespace MidnightClub.Workshops
                 bool cam = Setup.CanCamber(rec), spc = Setup.CanSpace(rec);
                 if (!cam && !spc)
                 {
-                    m.Add(PartItem("spacers"));
+                    AddP(m, "spacers");
                     m.Add(new MenuItem("Camber: needs the race coilovers") { Enabled = false, Description = () => "Performance > Platform & handling > Springs & dampers: the top level is the race coilovers." });
                     return;
                 }
@@ -739,7 +751,7 @@ namespace MidnightClub.Workshops
                     m.Add(Adjust("Front spacers", () => rec.TrackF, v => rec.TrackF = v, 0f, 15f, 0.5f, "+0.0 cm;-0.0 cm;0 cm", "front"));
                     m.Add(Adjust("Rear spacers", () => rec.TrackR, v => rec.TrackR = v, 0f, 15f, 0.5f, "+0.0 cm;-0.0 cm;0 cm", "rear"));
                 }
-                if (!spc) m.Add(PartItem("spacers"));
+                if (!spc) AddP(m, "spacers");
                 if (Setup.Has(rec, "airride"))
                 {
                     m.Add(Adjust("Air ride drop", () => rec.AirDropCm, v => rec.AirDropCm = v, 0f, 15f, 0.1f, "0.0 cm", "side"));
@@ -838,6 +850,13 @@ namespace MidnightClub.Workshops
             return t >= 0 && t < names.Length ? names[t] : "Wheels " + t;
         }
 
+        /// <summary>Front wheel (mod 23) and, on a motorcycle, the rear wheel too (mod 24): GTA keeps them separate on bikes.</summary>
+        private void SetWheels(int idx)
+        {
+            Function.Call(Hash.SET_VEHICLE_MOD, car, 23, idx, rec.LetteredTyres);
+            if (Bike && Function.Call<int>(Hash.GET_NUM_VEHICLE_MODS, car, 24) > Math.Max(-1, idx)) Function.Call(Hash.SET_VEHICLE_MOD, car, 24, idx, rec.LetteredTyres);
+        }
+
         private Menu WheelList(VehicleWheelType type)
         {
             var origType = car.Mods.WheelType;
@@ -847,8 +866,8 @@ namespace MidnightClub.Workshops
             var m = new Menu(WheelTypeName(type), Title()) { IsShopList = true };
             long price = Disc(PricingEngine.Round(500 + bp * 0.008), 4);
             var opts = Enumerable.Range(-1, count + 1).ToList();
-            m.OnHighlight = i => { car.Mods.WheelType = type; Function.Call(Hash.SET_VEHICLE_MOD, car, 23, opts[i], rec.LetteredTyres); };
-            m.OnBack = () => { car.Mods.WheelType = origType; Function.Call(Hash.SET_VEHICLE_MOD, car, 23, origIdx, rec.LetteredTyres); menus.Pop(); };
+            m.OnHighlight = i => { car.Mods.WheelType = type; SetWheels(opts[i]); };
+            m.OnBack = () => { car.Mods.WheelType = origType; SetWheels(origIdx); menus.Pop(); };
             foreach (var idx in opts)
             {
                 int i = idx;

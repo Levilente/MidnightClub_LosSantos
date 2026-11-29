@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.73.2
+- Motorcycles in the workshops: car-only parts are hidden (drift / air suspension, spacers, anti-roll bars, differential, aero, AWD / RWD conversion) and any already bought on a bike are refunded; tuning pages for alignment, anti-roll bars, differential, aero and steering are hidden; Wheels skips tyre & rim size and fitment; rims and lettered sidewalls set the front AND rear wheel (GTA keeps them separate on bikes); the Interior tab says bikes have none (no interior camera); tab switching no longer calls window tint / drift-tyre natives on a bike and only restores mods the bike really has (suspected cause of the crash after Wheels); pro builds keep bike wheels.
+
+
 ## 0.73.1
 - Race AI fix: opponents stood still at the start. A racer spawned before its driver sat in it was simulated as a parked car (handbrake on) until the next refresh, and our racing driver had already taken over from GTA's. Racers now join the native simulation at once, are never parked, refresh every 1.5 s, and a watchdog hands any racer that hasn't moved 4 s after the start back to GTA's driver.
 - Competitive, matched grids: opponents are picked by performance index closest to YOUR car (S build meets S cars; head-to-head a little above), get your tyre class, and their engine power is scaled so their power-to-weight matches yours by difficulty (Novice 84 % ... Medium 95 % ... Unbeatable 102 %). Our racing driver uses the car's real tyre grip at the same difficulty fraction (was a fixed ~0.9 g, far below race tyres). Rival duels keep the matching on top of the rival's own edge.

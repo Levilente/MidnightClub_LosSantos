@@ -108,6 +108,11 @@ namespace MidnightClub.Vehicles
         public static bool CanCamber(OwnedVehicle r) { return r != null && (r.FitKit || Has(r, "springs") || Has(r, "driftsusp") || Has(r, "offroadsusp")); }
         /// <summary>Air ride state (0 up .. 1 fully dropped), animated by the air ride control.</summary>
         public static float AirState;
+        /// <summary>Car-only parts a motorcycle can't take (drivetrain swaps, diffs, anti-roll bars, camber kits, air ride, aero...).</summary>
+        public static readonly HashSet<string> CarOnly = new HashSet<string> { "driftsusp", "airride", "spacers", "arb", "diff", "aero", "awd", "rwd" };
+        /// <summary>Tuning pages a motorcycle has no use for.</summary>
+        public static readonly HashSet<string> CarOnlyGroups = new HashSet<string> { "Alignment", "Anti-roll bars", "Differential", "Aero", "Steering" };
+        public static bool IsBike(OwnedVehicle r) { try { if (r == null) return false; var m = new Model(r.ModelHash); return m.IsBike || m.IsQuadBike; } catch { return false; } }
         public static bool CanSpace(OwnedVehicle r) { return r != null && (r.FitKit || Has(r, "spacers")); }
         /// <summary>A staged part family: Street / Sport / Race (or Sport / Race for two levels), each needing the one below.</summary>
         private static Part[] P(string id, string name, string desc, long price, int pi, int levels = 3)
@@ -207,7 +212,8 @@ namespace MidnightClub.Vehicles
             var info = VehicleRegistry.Instance != null ? VehicleRegistry.Instance.Get(rec.ModelHash) : null;
             m.Subtitle = rec.Title() + "  ·  " + Era.Label(Era.Year(info)) + "  ·  " + PerformanceIndex.Label(PerformanceIndex.Of(rec));
             string[] order = { "Tyres", "Alignment", "Springs & dampers", "Anti-roll bars", "Brakes", "Differential", "Gearing", "Aero", "Steering" };
-            var groups = Items.Where(x => !x.Hidden).Select(x => x.Group).Distinct().OrderBy(x => { int o = Array.IndexOf(order, x); return o < 0 ? 99 : o; });
+            bool bike = IsBike(rec);
+            var groups = Items.Where(x => !x.Hidden && !(bike && CarOnlyGroups.Contains(x.Group))).Select(x => x.Group).Distinct().OrderBy(x => { int o = Array.IndexOf(order, x); return o < 0 ? 99 : o; });
             foreach (var g in groups)
             {
                 var grp = g;
